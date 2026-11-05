@@ -1,0 +1,1795 @@
+diff --git a/api.md b/api.md
+index d6b2e91..4a55a2e 100644
+--- a/api.md
++++ b/api.md
+@@ -228,6 +228,7 @@ API가 제대로 작동하려면 다음 환경 변수들이 설정되어야 합
+ - `AI_API_URL`: AI 서버 URL
+ - `AI_ROUTE_API_KEY`: AI API 키
+ - `IMAGE_ROUTE_API_KEY`: 이미지 API 키
++- `INTERNAL_API_KEY`: 코드 그래프 재분석용 내부 API 키 (검색 서비스의 `INTERNAL_API_KEY` 와 같은 값)
+ 
+ ## 오류 처리
+ 
+diff --git a/src/app/api/__tests__/codeGraph.test.ts b/src/app/api/__tests__/codeGraph.test.ts
+new file mode 100644
+index 0000000..a5bed7c
+--- /dev/null
++++ b/src/app/api/__tests__/codeGraph.test.ts
+@@ -0,0 +1,198 @@
++import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
++import { NextRequest } from 'next/server';
++import { GET as listGraphs } from '@/app/api/code-graph/route';
++import { GET as getGraph } from '@/app/api/code-graph/[repo]/route';
++import { GET as getContext } from '@/app/api/code-graph/[repo]/context/route';
++import { POST as analyze } from '@/app/api/code-graph/[repo]/analyze/route';
++import { GET as getFlow } from '@/app/api/code-graph/flows/[flow]/route';
++
++function jwt(payload: Record<string, unknown>): string {
++  const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
++  return `${b64({ alg: 'HS256' })}.${b64(payload)}.sig`;
++}
++// BFF 는 서명을 못 보므로 관리자 클레임이 있어도 위조일 수 있다
++const ADMIN_CLAIM = `Bearer ${jwt({
++  sub: 'a@b.c',
++  auth: 'ROLE_ADMIN',
++  exp: Math.floor(Date.now() / 1000) + 3600,
++})}`;
++
++function req(url: string, init: ConstructorParameters<typeof NextRequest>[1] = {}) {
++  return new NextRequest(`http://localhost:3000${url}`, init);
++}
++
++function repoParams(repo: string) {
++  return { params: Promise.resolve({ repo }) };
++}
++
++function analyzeRequest(authorization?: string) {
++  return req('/api/code-graph/vans_story/analyze', {
++    method: 'POST',
++    headers: authorization ? { authorization } : {},
++  });
++}
++
++function json(body: unknown, status = 200) {
++  return new Response(JSON.stringify(body), {
++    status,
++    headers: { 'Content-Type': 'application/json' },
++  });
++}
++
++let fetchSpy: ReturnType<typeof vi.spyOn>;
++
++beforeEach(() => {
++  vi.stubEnv('SEARCH_API_URL', 'http://search.test');
++  vi.stubEnv('AUTH_API_URL', 'http://auth.test/api/v1');
++  vi.stubEnv('INTERNAL_API_KEY', 'internal-key');
++  vi.spyOn(console, 'error').mockImplementation(() => undefined);
++  vi.spyOn(console, 'log').mockImplementation(() => undefined);
++  fetchSpy = vi.spyOn(globalThis, 'fetch');
++});
++
++afterEach(() => {
++  vi.unstubAllEnvs();
++  vi.restoreAllMocks();
++});
++
++describe('POST /api/code-graph/[repo]/analyze', () => {
++  it('토큰이 없으면 401이고 아무것도 호출하지 않는다', async () => {
++    const res = await analyze(analyzeRequest(), repoParams('vans_story'));
++
++    expect(res.status).toBe(401);
++    expect(fetchSpy).not.toHaveBeenCalled();
++  });
++
++  it('INTERNAL_API_KEY 가 없으면 503이고 아무것도 호출하지 않는다', async () => {
++    vi.stubEnv('INTERNAL_API_KEY', '');
++
++    const res = await analyze(analyzeRequest(ADMIN_CLAIM), repoParams('vans_story'));
++
++    expect(res.status).toBe(503);
++    expect(fetchSpy).not.toHaveBeenCalled();
++  });
++
++  it('관리자 클레임이 있어도 백엔드가 401 이면(위조 토큰) 분석을 호출하지 않는다', async () => {
++    fetchSpy.mockResolvedValue(json({}, 401));
++
++    const res = await analyze(analyzeRequest(ADMIN_CLAIM), repoParams('vans_story'));
++
++    expect(res.status).toBe(401);
++    expect(fetchSpy).toHaveBeenCalledTimes(1);
++    expect(fetchSpy.mock.calls[0][0]).toBe('http://auth.test/api/v1/users');
++  });
++
++  it('백엔드가 403 이면(일반 사용자) 분석을 호출하지 않는다', async () => {
++    fetchSpy.mockResolvedValue(json({}, 403));
++
++    const res = await analyze(analyzeRequest(ADMIN_CLAIM), repoParams('vans_story'));
++
++    expect(res.status).toBe(403);
++    expect(fetchSpy).toHaveBeenCalledTimes(1);
++  });
++
++  it('권한 확인이 실패하면 통과시키지 않는다', async () => {
++    fetchSpy.mockResolvedValue(json({}, 500));
++    const failed = await analyze(analyzeRequest(ADMIN_CLAIM), repoParams('vans_story'));
++    expect(failed.status).toBe(502);
++    expect(fetchSpy).toHaveBeenCalledTimes(1);
++
++    fetchSpy.mockReset();
++    fetchSpy.mockRejectedValue(new Error('network down'));
++    const unreachable = await analyze(analyzeRequest(ADMIN_CLAIM), repoParams('vans_story'));
++    expect(unreachable.status).toBe(500);
++    expect(fetchSpy).toHaveBeenCalledTimes(1);
++  });
++
++  it('관리자면 내부 키를 붙여 분석을 부르고 202 를 그대로 돌려준다', async () => {
++    fetchSpy
++      .mockResolvedValueOnce(json({ data: [{ email: 'secret@b.c' }] }))
++      .mockResolvedValueOnce(
++        json({ repo: 'vans_story', commit_sha: 'abc', status: 'queued' }, 202),
++      );
++
++    const res = await analyze(analyzeRequest(ADMIN_CLAIM), repoParams('vans_story'));
++
++    expect(res.status).toBe(202);
++    const body = await res.json();
++    expect(body.data.status).toBe('queued');
++    expect(JSON.stringify(body)).not.toContain('secret@b.c');
++    const [url, init] = fetchSpy.mock.calls[1] as [string, RequestInit];
++    expect(url).toBe('http://search.test/api/v1/code-graph/vans_story/analyze/');
++    expect(init.method).toBe('POST');
++    expect(init.headers).toEqual({ 'X-Internal-Key': 'internal-key' });
++  });
++
++  it('경로를 벗어나는 저장소 키는 인증 전에 400 이다', async () => {
++    const res = await analyze(analyzeRequest(ADMIN_CLAIM), repoParams('..'));
++
++    expect(res.status).toBe(400);
++    expect(fetchSpy).not.toHaveBeenCalled();
++  });
++});
++
++describe('공개 조회 라우트', () => {
++  it('목록은 trailing slash 경로로 프록시하고 캐시한다', async () => {
++    fetchSpy.mockResolvedValue(json([]));
++
++    const res = await listGraphs(req('/api/code-graph'));
++
++    expect(res.status).toBe(200);
++    await expect(res.json()).resolves.toMatchObject({ success: true, data: [] });
++    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit & { next?: unknown }];
++    expect(url).toBe('http://search.test/api/v1/code-graph/');
++    expect(init.next).toEqual({ revalidate: 60 });
++  });
++
++  it('상세는 저장소 키를 넣어 부르고 잘못된 키는 부르지 않는다', async () => {
++    fetchSpy.mockResolvedValue(json({ repo: 'vans_story' }));
++
++    const ok = await getGraph(req('/api/code-graph/vans_story'), repoParams('vans_story'));
++    expect(ok.status).toBe(200);
++    expect(fetchSpy.mock.calls[0][0]).toBe('http://search.test/api/v1/code-graph/vans_story/');
++
++    fetchSpy.mockClear();
++    const bad = await getGraph(req('/api/code-graph/x'), repoParams('a%2Fb'));
++    expect(bad.status).toBe(400);
++    expect(fetchSpy).not.toHaveBeenCalled();
++  });
++
++  it('아직 분석 안 한 저장소의 404 를 그대로 전달한다', async () => {
++    fetchSpy.mockResolvedValue(json({ error: 'not found' }, 404));
++
++    const res = await getGraph(req('/api/code-graph/vans_story'), repoParams('vans_story'));
++
++    expect(res.status).toBe(404);
++  });
++
++  it('context 는 마크다운 본문을 그대로 돌려준다', async () => {
++    fetchSpy.mockResolvedValue(new Response('# Code Graph Context', { status: 200 }));
++
++    const res = await getContext(
++      req('/api/code-graph/vans_story/context'),
++      repoParams('vans_story'),
++    );
++
++    expect(res.status).toBe(200);
++    expect(res.headers.get('Content-Type')).toContain('text/markdown');
++    await expect(res.text()).resolves.toBe('# Code Graph Context');
++    expect(fetchSpy.mock.calls[0][0]).toBe(
++      'http://search.test/api/v1/code-graph/vans_story/context/',
++    );
++  });
++
++  it('흐름은 키를 검사하고 프록시한다', async () => {
++    fetchSpy.mockResolvedValue(json({ flow: 'search' }));
++
++    const ok = await getFlow(req('/api/code-graph/flows/search'), {
++      params: Promise.resolve({ flow: 'search' }),
++    });
++    expect(ok.status).toBe(200);
++    expect(fetchSpy.mock.calls[0][0]).toBe('http://search.test/api/v1/code-graph/flows/search/');
++
++    const bad = await getFlow(req('/api/code-graph/flows/x'), {
++      params: Promise.resolve({ flow: '../x' }),
++    });
++    expect(bad.status).toBe(400);
++  });
++});
+diff --git a/src/app/api/code-graph/[repo]/analyze/route.ts b/src/app/api/code-graph/[repo]/analyze/route.ts
+new file mode 100644
+index 0000000..052f3d7
+--- /dev/null
++++ b/src/app/api/code-graph/[repo]/analyze/route.ts
+@@ -0,0 +1,66 @@
++import type { NextRequest } from 'next/server';
++import { API_CONFIG } from '@/constants/apiConfig';
++import {
++  createErrorResponse,
++  createSuccessResponse,
++  handleException,
++  handleExternalApiError,
++} from '@/lib/api/errorHandler';
++import { getBearerToken, unauthorizedResponse } from '@/lib/api/requireAuth';
++import { isCodeGraphKey } from '@/lib/code-graph/graph';
++
++const ADMIN_CHECK_TIMEOUT_MS = 10_000;
++// 백엔드가 응답 전에 GitHub tarball 을 받는다(vans_story 는 30MB)
++const ANALYZE_TIMEOUT_MS = 60_000;
++
++/**
++ * 코드 그래프 재분석 (관리자 전용).
++ *
++ * 분석 API 는 X-Internal-Key 만 보므로 이 라우트가 유일한 문이다. BFF 는 JWT 서명을 검증할 수 없어
++ * 토큰의 auth 클레임을 믿으면 위조 토큰이 통과한다. 그래서 관리자만 200 을 받는 Spring GET /users 에
++ * 토큰을 보내 서명과 권한을 함께 확인한다. 응답 본문(사용자 목록)은 읽지 않는다.
++ */
++export async function POST(
++  request: NextRequest,
++  { params }: { params: Promise<{ repo: string }> },
++) {
++  const { repo } = await params;
++  if (!isCodeGraphKey(repo)) return createErrorResponse(400);
++
++  const token = getBearerToken(request);
++  if (!token) return unauthorizedResponse();
++
++  const internalKey = process.env.INTERNAL_API_KEY;
++  if (!internalKey) {
++    console.error('INTERNAL_API_KEY 가 없어 코드 그래프 분석을 요청할 수 없습니다.');
++    return createErrorResponse(503, '분석을 요청할 수 없습니다.');
++  }
++
++  try {
++    const adminCheck = await fetch(`${process.env.AUTH_API_URL}/users`, {
++      headers: { Authorization: `Bearer ${token}` },
++      cache: 'no-store',
++      signal: AbortSignal.timeout(ADMIN_CHECK_TIMEOUT_MS),
++    });
++    if (adminCheck.status === 401) return unauthorizedResponse();
++    if (adminCheck.status === 403) return createErrorResponse(403);
++    if (!adminCheck.ok) {
++      console.error('관리자 확인 실패:', adminCheck.status);
++      return createErrorResponse(502, '권한을 확인하지 못했습니다.');
++    }
++
++    const searchApiUrl = process.env.SEARCH_API_URL || API_CONFIG.ENV_DEFAULTS.SEARCH_API_URL;
++    const response = await fetch(`${searchApiUrl}/api/v1/code-graph/${repo}/analyze/`, {
++      method: 'POST',
++      headers: { 'X-Internal-Key': internalKey },
++      cache: 'no-store',
++      signal: AbortSignal.timeout(ANALYZE_TIMEOUT_MS),
++    });
++    if (!response.ok) {
++      return await handleExternalApiError(response, '분석을 요청하지 못했습니다.');
++    }
++    return createSuccessResponse(await response.json(), undefined, response.status);
++  } catch (error) {
++    return handleException(error, '분석을 요청하지 못했습니다.');
++  }
++}
+diff --git a/src/app/api/code-graph/[repo]/context/route.ts b/src/app/api/code-graph/[repo]/context/route.ts
+new file mode 100644
+index 0000000..9e47303
+--- /dev/null
++++ b/src/app/api/code-graph/[repo]/context/route.ts
+@@ -0,0 +1,36 @@
++import type { NextRequest } from 'next/server';
++import { NextResponse } from 'next/server';
++import { API_CONFIG } from '@/constants/apiConfig';
++import {
++  createErrorResponse,
++  handleException,
++  handleExternalApiError,
++} from '@/lib/api/errorHandler';
++import { isCodeGraphKey } from '@/lib/code-graph/graph';
++
++const CONTEXT_TIMEOUT_MS = 10_000;
++
++/** CLAUDE.md 갱신·프롬프트 주입용 마크다운 (공개). proxyGet 은 JSON 만 다루므로 직접 부른다. */
++export async function GET(
++  _request: NextRequest,
++  { params }: { params: Promise<{ repo: string }> },
++) {
++  const { repo } = await params;
++  if (!isCodeGraphKey(repo)) return createErrorResponse(400);
++
++  const searchApiUrl = process.env.SEARCH_API_URL || API_CONFIG.ENV_DEFAULTS.SEARCH_API_URL;
++  try {
++    const response = await fetch(`${searchApiUrl}/api/v1/code-graph/${repo}/context/`, {
++      next: { revalidate: API_CONFIG.CACHE.CODE_GRAPH },
++      signal: AbortSignal.timeout(CONTEXT_TIMEOUT_MS),
++    });
++    if (!response.ok) {
++      return await handleExternalApiError(response, '코드 그래프 요약을 불러오지 못했습니다.');
++    }
++    return new NextResponse(await response.text(), {
++      headers: { 'Content-Type': 'text/markdown; charset=utf-8' },
++    });
++  } catch (error) {
++    return handleException(error, '코드 그래프 요약을 불러오지 못했습니다.');
++  }
++}
+diff --git a/src/app/api/code-graph/[repo]/route.ts b/src/app/api/code-graph/[repo]/route.ts
+new file mode 100644
+index 0000000..aa92962
+--- /dev/null
++++ b/src/app/api/code-graph/[repo]/route.ts
+@@ -0,0 +1,18 @@
++import type { NextRequest } from 'next/server';
++import { API_CONFIG } from '@/constants/apiConfig';
++import { proxyGet } from '@/lib/api/apiProxy';
++import { createErrorResponse } from '@/lib/api/errorHandler';
++import { isCodeGraphKey } from '@/lib/code-graph/graph';
++
++/** 저장소 하나의 파일 그래프와 진단 (공개). */
++export async function GET(request: NextRequest, { params }: { params: Promise<{ repo: string }> }) {
++  const { repo } = await params;
++  if (!isCodeGraphKey(repo)) return createErrorResponse(400);
++
++  return proxyGet(request, {
++    baseUrl: process.env.SEARCH_API_URL || API_CONFIG.ENV_DEFAULTS.SEARCH_API_URL,
++    path: `/api/v1/code-graph/${repo}/`,
++    revalidate: API_CONFIG.CACHE.CODE_GRAPH,
++    errorMessage: '코드 그래프를 불러오지 못했습니다.',
++  });
++}
+diff --git a/src/app/api/code-graph/flows/[flow]/route.ts b/src/app/api/code-graph/flows/[flow]/route.ts
+new file mode 100644
+index 0000000..77ae37f
+--- /dev/null
++++ b/src/app/api/code-graph/flows/[flow]/route.ts
+@@ -0,0 +1,18 @@
++import type { NextRequest } from 'next/server';
++import { API_CONFIG } from '@/constants/apiConfig';
++import { proxyGet } from '@/lib/api/apiProxy';
++import { createErrorResponse } from '@/lib/api/errorHandler';
++import { isCodeGraphKey } from '@/lib/code-graph/graph';
++
++/** 서비스를 가로지르는 e2e 흐름과 hop 별 요청·응답 스키마 (공개). */
++export async function GET(request: NextRequest, { params }: { params: Promise<{ flow: string }> }) {
++  const { flow } = await params;
++  if (!isCodeGraphKey(flow)) return createErrorResponse(400);
++
++  return proxyGet(request, {
++    baseUrl: process.env.SEARCH_API_URL || API_CONFIG.ENV_DEFAULTS.SEARCH_API_URL,
++    path: `/api/v1/code-graph/flows/${flow}/`,
++    revalidate: API_CONFIG.CACHE.CODE_GRAPH,
++    errorMessage: 'e2e 흐름을 불러오지 못했습니다.',
++  });
++}
+diff --git a/src/app/api/code-graph/route.ts b/src/app/api/code-graph/route.ts
+new file mode 100644
+index 0000000..eb963c8
+--- /dev/null
++++ b/src/app/api/code-graph/route.ts
+@@ -0,0 +1,13 @@
++import type { NextRequest } from 'next/server';
++import { API_CONFIG } from '@/constants/apiConfig';
++import { proxyGet } from '@/lib/api/apiProxy';
++
++/** 저장소별 최신 코드 그래프 요약 (공개). */
++export async function GET(request: NextRequest) {
++  return proxyGet(request, {
++    baseUrl: process.env.SEARCH_API_URL || API_CONFIG.ENV_DEFAULTS.SEARCH_API_URL,
++    path: '/api/v1/code-graph/',
++    revalidate: API_CONFIG.CACHE.CODE_GRAPH,
++    errorMessage: '코드 그래프 목록을 불러오지 못했습니다.',
++  });
++}
+diff --git a/src/app/projects/stock-dashboard/page.tsx b/src/app/projects/stock-dashboard/page.tsx
+index 2c97e00..fdae753 100644
+--- a/src/app/projects/stock-dashboard/page.tsx
++++ b/src/app/projects/stock-dashboard/page.tsx
+@@ -30,7 +30,9 @@ export default function StockDashboardPage() {
+             selectedTech={selectedTech}
+             onTechSelect={setSelectedTech}
+           />
+-          <Architecture architecture={stockDashboardProject.architecture} />
++          {stockDashboardProject.architecture && (
++            <Architecture architecture={stockDashboardProject.architecture} />
++          )}
+           <Services
+             services={stockDashboardProject.services}
+             selectedService={selectedService}
+diff --git a/src/app/projects/vansdevblog/page.tsx b/src/app/projects/vansdevblog/page.tsx
+index 38bb9dc..0692275 100644
+--- a/src/app/projects/vansdevblog/page.tsx
++++ b/src/app/projects/vansdevblog/page.tsx
+@@ -6,10 +6,10 @@ import {
+   ProjectHeader,
+   ProjectCard,
+   TechStack,
+-  Architecture,
+   Services,
+   Impact,
+ } from '@/components/features/projects';
++import CodeGraphViewer from '@/components/features/projects/code-graph/CodeGraphViewer';
+ 
+ export default function VansDevBlogPage() {
+   const [selectedService, setSelectedService] = useState<string | null>(null);
+@@ -31,7 +31,7 @@ export default function VansDevBlogPage() {
+             selectedTech={selectedTech}
+             onTechSelect={setSelectedTech}
+           />
+-          <Architecture architecture={vansDevBlogProject.architecture} />
++          <CodeGraphViewer />
+           <Services
+             services={vansDevBlogProject.services}
+             selectedService={selectedService}
+diff --git a/src/components/features/projects/Architecture.tsx b/src/components/features/projects/Architecture.tsx
+index 7f6d465..14d82ca 100644
+--- a/src/components/features/projects/Architecture.tsx
++++ b/src/components/features/projects/Architecture.tsx
+@@ -6,9 +6,6 @@ interface ArchitectureProps {
+ }
+ 
+ export default function Architecture({ architecture }: ArchitectureProps) {
+-  const figmaEmbedUrl = architecture.figmaUrl
+-    ? `https://www.figma.com/embed?embed_host=share&url=${encodeURIComponent(architecture.figmaUrl)}`
+-    : null;
+   return (
+     <div className="mb-8">
+       <h3 className="mb-4 text-xl font-semibold">아키텍처</h3>
+@@ -16,30 +13,13 @@ export default function Architecture({ architecture }: ArchitectureProps) {
+ 
+       {/* 서비스 아키텍처 다이어그램 */}
+       <div className="mb-6">
+-        {figmaEmbedUrl ? (
+-          <div
+-            className="relative w-full overflow-hidden rounded-lg border border-gray-200 shadow-xs"
+-            style={{ paddingBottom: '62.5%' }}
+-          >
+-            <iframe
+-              src={figmaEmbedUrl}
+-              className="absolute inset-0 h-full w-full"
+-              allowFullScreen
+-            />
+-          </div>
+-        ) : (
+-          <Image
+-            src={architecture.imagePath ?? '/Architecture_Diagram.webp'}
+-            alt={
+-              architecture.imagePath
+-                ? (architecture.imagePath.split('/').pop() ?? 'Architecture Diagram')
+-                : '아키텍처 다이어그램'
+-            }
+-            width={800}
+-            height={600}
+-            className="h-auto w-full rounded-lg border border-gray-200 shadow-xs"
+-          />
+-        )}
++        <Image
++          src={architecture.imagePath}
++          alt={architecture.imagePath.split('/').pop() ?? 'Architecture Diagram'}
++          width={800}
++          height={600}
++          className="h-auto w-full rounded-lg border border-gray-200 shadow-xs"
++        />
+       </div>
+ 
+       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+diff --git a/src/components/features/projects/code-graph/CodeGraphViewer.tsx b/src/components/features/projects/code-graph/CodeGraphViewer.tsx
+new file mode 100644
+index 0000000..bcc9ead
+--- /dev/null
++++ b/src/components/features/projects/code-graph/CodeGraphViewer.tsx
+@@ -0,0 +1,146 @@
++'use client';
++
++import { useState, useSyncExternalStore } from 'react';
++import { showAlert } from '@/lib/alerts';
++import { ApiFetch } from '@/lib/api/apiFetch';
++import { decodeToken } from '@/lib/auth/decodeToken';
++import { tokenStorage } from '@/lib/auth/token';
++import { useTranslation } from '@/lib/i18n';
++import { useAppSelector } from '@/store/hooks';
++import type { CodeGraphAnalysis, CodeGraphSummary } from '@/types/codeGraph';
++import CodeGraphWorkspace from './CodeGraphWorkspace';
++import FlowView from './FlowView';
++import { useCodeGraphData } from './useCodeGraphData';
++
++const FLOWS_TAB = 'flows';
++
++// localStorage 는 같은 탭의 변경을 알려 주지 않는다. 로그인 변화는 아래 useAppSelector 의 리렌더로 다시 읽는다.
++function subscribeToNothing() {
++  return () => undefined;
++}
++
++// 버튼을 보일지만 정한다. 토큰을 믿는 것이 아니고 실제 권한은 analyze BFF 라우트가 백엔드로 확인한다.
++function readIsAdmin(): boolean {
++  const token = tokenStorage.getToken();
++  const role: unknown = token ? decodeToken(token)?.role : null;
++  return typeof role === 'string' && role.split(',').includes('ROLE_ADMIN');
++}
++
++/** 저장소별 의존 그래프·진단과 서비스 간 e2e 흐름 뷰어. 데이터는 vans_devblog_fastapi 가 코드에서 만든다. */
++export default function CodeGraphViewer() {
++  const { t, locale } = useTranslation('CodeGraph');
++  useAppSelector((state) => state.auth.isAuthenticated);
++  const isAdmin = useSyncExternalStore(subscribeToNothing, readIsAdmin, () => false);
++
++  const {
++    data: summaries,
++    isLoading,
++    hasError,
++  } = useCodeGraphData<CodeGraphSummary[]>('/api/code-graph');
++  const [selectedTab, setSelectedTab] = useState<string | null>(null);
++  const [isAnalyzing, setIsAnalyzing] = useState(false);
++
++  const tab = selectedTab ?? summaries?.[0]?.repo ?? null;
++  const summary = summaries?.find((each) => each.repo === tab) ?? null;
++
++  const handleCopyContext = async (repo: string) => {
++    try {
++      const response = await fetch(`/api/code-graph/${repo}/context`);
++      if (!response.ok) throw new Error(`HTTP ${response.status}`);
++      await navigator.clipboard.writeText(await response.text());
++      showAlert(t('CodeGraph.copied'), undefined, 'success');
++    } catch (error) {
++      console.error('코드 그래프 요약 복사 실패:', error);
++      showAlert(t('CodeGraph.copyFailed'), undefined, 'error');
++    }
++  };
++
++  const handleAnalyze = async (repo: string) => {
++    setIsAnalyzing(true);
++    try {
++      const response = await ApiFetch.postWithAuth(`/api/code-graph/${repo}/analyze`, {});
++      if (!response.ok) throw new Error(`HTTP ${response.status}`);
++      const { data } = (await response.json()) as { data: CodeGraphAnalysis };
++      const message = data.status === 'queued' ? 'analyzeQueued' : 'analyzeStored';
++      showAlert(t(`CodeGraph.${message}`), undefined, 'success');
++    } catch (error) {
++      console.error('코드 그래프 재분석 실패:', error);
++      showAlert(t('CodeGraph.analyzeFailed'), undefined, 'error');
++    } finally {
++      setIsAnalyzing(false);
++    }
++  };
++
++  return (
++    <div className="mb-8 text-gray-900">
++      <h3 className="mb-2 text-xl font-semibold">{t('CodeGraph.title')}</h3>
++      <p className="mb-4 text-gray-600">{t('CodeGraph.description')}</p>
++
++      {isLoading && <p className="text-sm text-gray-500">{t('CodeGraph.loading')}</p>}
++      {hasError && <p className="text-sm text-red-600">{t('CodeGraph.loadFailed')}</p>}
++      {summaries?.length === 0 && <p className="text-sm text-gray-500">{t('CodeGraph.empty')}</p>}
++
++      {summaries && summaries.length > 0 && tab && (
++        <>
++          <div className="mb-3 flex flex-wrap gap-1.5" role="tablist">
++            {[...summaries.map((each) => each.repo), FLOWS_TAB].map((name) => {
++              const violations = summaries.find((each) => each.repo === name)?.violation_count ?? 0;
++              return (
++                <button
++                  key={name}
++                  type="button"
++                  role="tab"
++                  aria-selected={tab === name}
++                  onClick={() => setSelectedTab(name)}
++                  className={`rounded-md border px-3 py-1.5 text-sm ${
++                    tab === name
++                      ? 'border-gray-900 bg-gray-900 text-white'
++                      : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'
++                  }`}
++                >
++                  {name === FLOWS_TAB ? t('CodeGraph.flowsTab') : name}
++                  {violations > 0 && (
++                    <span className="ml-1.5 rounded-full bg-red-600 px-1.5 text-xs text-white">
++                      {violations}
++                    </span>
++                  )}
++                </button>
++              );
++            })}
++          </div>
++
++          {summary ? (
++            <>
++              <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-gray-500">
++                <span className="font-mono">{summary.commit_sha.slice(0, 7)}</span>
++                <span>{new Date(summary.analyzed_at).toLocaleString(locale)}</span>
++                <div className="ml-auto flex gap-1.5">
++                  <button
++                    type="button"
++                    onClick={() => handleCopyContext(summary.repo)}
++                    className="rounded-md border border-gray-300 bg-white px-2.5 py-1 text-gray-700 hover:bg-gray-100"
++                  >
++                    {t('CodeGraph.copyContext')}
++                  </button>
++                  {isAdmin && (
++                    <button
++                      type="button"
++                      disabled={isAnalyzing}
++                      onClick={() => handleAnalyze(summary.repo)}
++                      className="rounded-md border border-gray-300 bg-white px-2.5 py-1 text-gray-700 hover:bg-gray-100 disabled:opacity-50"
++                    >
++                      {t('CodeGraph.analyze')}
++                    </button>
++                  )}
++                </div>
++              </div>
++              <CodeGraphWorkspace key={summary.repo} repo={summary.repo} />
++            </>
++          ) : (
++            <FlowView />
++          )}
++        </>
++      )}
++    </div>
++  );
++}
+diff --git a/src/components/features/projects/code-graph/CodeGraphWorkspace.tsx b/src/components/features/projects/code-graph/CodeGraphWorkspace.tsx
+new file mode 100644
+index 0000000..891e7f7
+--- /dev/null
++++ b/src/components/features/projects/code-graph/CodeGraphWorkspace.tsx
+@@ -0,0 +1,81 @@
++'use client';
++
++import { useState } from 'react';
++import MermaidDiagram from '@/components/ui/MermaidDiagram';
++import { buildEgoChart, buildLayerChart, collectEgoNetwork } from '@/lib/code-graph/graph';
++import { useTranslation } from '@/lib/i18n';
++import type { CodeGraph } from '@/types/codeGraph';
++import DiagnosticsPanel from './DiagnosticsPanel';
++import FileInspector from './FileInspector';
++import { useCodeGraphData } from './useCodeGraphData';
++
++const MIN_HOPS = 1;
++const MAX_HOPS = 3;
++
++interface CodeGraphWorkspaceProps {
++  repo: string;
++}
++
++/** 진단 목록 · 그래프 · 파일 인스펙터 3단. 저장소가 바뀌면 부모의 key 로 선택 상태까지 초기화된다. */
++export default function CodeGraphWorkspace({ repo }: CodeGraphWorkspaceProps) {
++  const { t } = useTranslation('CodeGraph');
++  const {
++    data: codeGraph,
++    isLoading,
++    hasError,
++  } = useCodeGraphData<CodeGraph>(`/api/code-graph/${repo}`);
++  const [selectedFile, setSelectedFile] = useState<string | null>(null);
++  const [hops, setHops] = useState(MIN_HOPS);
++
++  if (isLoading) return <p className="text-sm text-gray-500">{t('CodeGraph.loading')}</p>;
++  if (hasError || !codeGraph) {
++    return <p className="text-sm text-red-600">{t('CodeGraph.loadFailed')}</p>;
++  }
++
++  const ego = selectedFile ? collectEgoNetwork(codeGraph.graph.edges, selectedFile, hops) : null;
++
++  return (
++    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[15rem_minmax(0,1fr)_15rem]">
++      <DiagnosticsPanel
++        codeGraph={codeGraph}
++        selectedFile={selectedFile}
++        onSelect={setSelectedFile}
++      />
++
++      <div className="min-w-0">
++        {ego ? (
++          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
++            <button
++              type="button"
++              onClick={() => setSelectedFile(null)}
++              className="rounded-md border border-gray-300 bg-white px-2.5 py-1 text-gray-700 hover:bg-gray-100"
++            >
++              {t('CodeGraph.overview')}
++            </button>
++            <label className="flex items-center gap-2">
++              {t('CodeGraph.hops', { count: hops })}
++              <input
++                type="range"
++                min={MIN_HOPS}
++                max={MAX_HOPS}
++                value={hops}
++                onChange={(event) => setHops(Number(event.target.value))}
++              />
++            </label>
++            <span className="text-orange-700">
++              {t('CodeGraph.upstreamCount', { count: ego.upstream.length })}
++            </span>
++            <span className="text-blue-700">
++              {t('CodeGraph.downstreamCount', { count: ego.downstream.length })}
++            </span>
++          </div>
++        ) : (
++          <p className="text-xs text-gray-600">{t('CodeGraph.layerHint')}</p>
++        )}
++        <MermaidDiagram chart={ego ? buildEgoChart(ego) : buildLayerChart(codeGraph)} />
++      </div>
++
++      <FileInspector codeGraph={codeGraph} file={selectedFile} onSelect={setSelectedFile} />
++    </div>
++  );
++}
+diff --git a/src/components/features/projects/code-graph/DiagnosticsPanel.tsx b/src/components/features/projects/code-graph/DiagnosticsPanel.tsx
+new file mode 100644
+index 0000000..709dcf6
+--- /dev/null
++++ b/src/components/features/projects/code-graph/DiagnosticsPanel.tsx
+@@ -0,0 +1,158 @@
++'use client';
++
++import type { ReactNode } from 'react';
++import { useState } from 'react';
++import { useTranslation } from '@/lib/i18n';
++import type { CodeGraph } from '@/types/codeGraph';
++
++const MAX_SEARCH_RESULTS = 30;
++
++interface FileButtonProps {
++  path: string;
++  note?: string;
++  isSelected: boolean;
++  onSelect: (file: string) => void;
++}
++
++function FileButton({ path, note, isSelected, onSelect }: FileButtonProps) {
++  return (
++    <button
++      type="button"
++      onClick={() => onSelect(path)}
++      className={`block w-full rounded px-1.5 py-1 text-left font-mono text-xs break-all ${
++        isSelected ? 'bg-blue-100 text-blue-900' : 'text-gray-700 hover:bg-gray-100'
++      }`}
++    >
++      {path}
++      {note && <span className="mt-0.5 block text-gray-500">{note}</span>}
++    </button>
++  );
++}
++
++interface DiagnosticSectionProps {
++  title: string;
++  count: number;
++  isAlert?: boolean;
++  children: ReactNode;
++}
++
++function DiagnosticSection({ title, count, isAlert = false, children }: DiagnosticSectionProps) {
++  return (
++    <details open={count > 0} className="rounded-md border border-gray-200">
++      <summary className="cursor-pointer px-2 py-1.5 text-sm font-medium">
++        {title}{' '}
++        <span className={isAlert && count > 0 ? 'text-red-600' : 'text-gray-500'}>({count})</span>
++      </summary>
++      {count > 0 && <div className="max-h-56 overflow-y-auto px-1 pb-1">{children}</div>}
++    </details>
++  );
++}
++
++interface DiagnosticsPanelProps {
++  codeGraph: CodeGraph;
++  selectedFile: string | null;
++  onSelect: (file: string) => void;
++}
++
++/**
++ * 파일 검색과 진단 목록. 항목을 고르면 그 파일의 영향 반경으로 바뀐다.
++ * orphan·hub 는 DI 저장소(Spring·NestJS)에서 꺼져 빈 목록으로 오므로, 0건을 "문제 없음"으로 보이지 않게 비면 숨긴다.
++ */
++export default function DiagnosticsPanel({
++  codeGraph,
++  selectedFile,
++  onSelect,
++}: DiagnosticsPanelProps) {
++  const { t } = useTranslation('CodeGraph');
++  const [query, setQuery] = useState('');
++  const { layer_violations, cycles, orphan_files, hub_files } = codeGraph.diagnostics;
++
++  const keyword = query.trim().toLowerCase();
++  const matches = keyword
++    ? codeGraph.graph.nodes
++        .filter((node) => node.id.toLowerCase().includes(keyword))
++        .slice(0, MAX_SEARCH_RESULTS)
++    : [];
++
++  return (
++    <div className="flex min-w-0 flex-col gap-2">
++      <input
++        type="search"
++        value={query}
++        onChange={(event) => setQuery(event.target.value)}
++        placeholder={t('CodeGraph.searchPlaceholder')}
++        aria-label={t('CodeGraph.searchPlaceholder')}
++        className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900"
++      />
++      {keyword && (
++        <div className="max-h-56 overflow-y-auto rounded-md border border-gray-200 p-1">
++          {matches.length === 0 && (
++            <p className="p-1 text-xs text-gray-500">{t('CodeGraph.searchEmpty')}</p>
++          )}
++          {matches.map((node) => (
++            <FileButton
++              key={node.id}
++              path={node.id}
++              isSelected={node.id === selectedFile}
++              onSelect={onSelect}
++            />
++          ))}
++        </div>
++      )}
++
++      <DiagnosticSection title={t('CodeGraph.violations')} count={layer_violations.length} isAlert>
++        {layer_violations.map((violation) => (
++          <FileButton
++            key={`${violation.source}->${violation.target}`}
++            path={violation.source}
++            note={`→ ${violation.target}`}
++            isSelected={violation.source === selectedFile}
++            onSelect={onSelect}
++          />
++        ))}
++      </DiagnosticSection>
++
++      <DiagnosticSection title={t('CodeGraph.cycles')} count={cycles.length} isAlert>
++        {cycles.map((cycle) => (
++          <div key={cycle.join('>')} className="mb-1 rounded border border-gray-200">
++            {cycle.slice(0, -1).map((file) => (
++              <FileButton
++                key={file}
++                path={file}
++                isSelected={file === selectedFile}
++                onSelect={onSelect}
++              />
++            ))}
++          </div>
++        ))}
++      </DiagnosticSection>
++
++      {orphan_files.length > 0 && (
++        <DiagnosticSection title={t('CodeGraph.orphans')} count={orphan_files.length}>
++          {orphan_files.map((file) => (
++            <FileButton
++              key={file}
++              path={file}
++              isSelected={file === selectedFile}
++              onSelect={onSelect}
++            />
++          ))}
++        </DiagnosticSection>
++      )}
++
++      {hub_files.length > 0 && (
++        <DiagnosticSection title={t('CodeGraph.hubs')} count={hub_files.length}>
++          {hub_files.map((hub) => (
++            <FileButton
++              key={hub.path}
++              path={hub.path}
++              note={t('CodeGraph.hubNote', { in: hub.in_degree, out: hub.out_degree })}
++              isSelected={hub.path === selectedFile}
++              onSelect={onSelect}
++            />
++          ))}
++        </DiagnosticSection>
++      )}
++    </div>
++  );
++}
+diff --git a/src/components/features/projects/code-graph/FileInspector.tsx b/src/components/features/projects/code-graph/FileInspector.tsx
+new file mode 100644
+index 0000000..c36629e
+--- /dev/null
++++ b/src/components/features/projects/code-graph/FileInspector.tsx
+@@ -0,0 +1,105 @@
++'use client';
++
++import { buildGithubUrl } from '@/lib/code-graph/graph';
++import { useTranslation } from '@/lib/i18n';
++import type { CodeGraph } from '@/types/codeGraph';
++
++interface FileLinksProps {
++  title: string;
++  files: string[];
++  onSelect: (file: string) => void;
++}
++
++function FileLinks({ title, files, onSelect }: FileLinksProps) {
++  return (
++    <div>
++      <h4 className="mb-1 text-xs font-semibold text-gray-700">
++        {title} ({files.length})
++      </h4>
++      <div className="max-h-48 overflow-y-auto">
++        {files.map((file) => (
++          <button
++            key={file}
++            type="button"
++            onClick={() => onSelect(file)}
++            className="block w-full rounded px-1 py-0.5 text-left font-mono text-xs break-all text-gray-700 hover:bg-gray-100"
++          >
++            {file}
++          </button>
++        ))}
++      </div>
++    </div>
++  );
++}
++
++interface FileInspectorProps {
++  codeGraph: CodeGraph;
++  file: string | null;
++  onSelect: (file: string) => void;
++}
++
++/** 선택한 파일의 심볼·import·GitHub 링크. 선택이 없으면 저장소의 기술 스택을 보여 준다. */
++export default function FileInspector({ codeGraph, file, onSelect }: FileInspectorProps) {
++  const { t } = useTranslation('CodeGraph');
++  const node = codeGraph.graph.nodes.find((each) => each.id === file);
++
++  if (!node) {
++    return (
++      <div className="flex min-w-0 flex-col gap-3 text-sm">
++        <p className="text-xs text-gray-600">{t('CodeGraph.selectHint')}</p>
++        <div>
++          <h4 className="mb-1 text-xs font-semibold text-gray-700">{t('CodeGraph.techStack')}</h4>
++          <ul className="flex flex-wrap gap-1">
++            {codeGraph.tech_stack.map((tech) => (
++              <li key={tech} className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-700">
++                {tech}
++              </li>
++            ))}
++          </ul>
++        </div>
++      </div>
++    );
++  }
++
++  const { edges } = codeGraph.graph;
++  return (
++    <div className="flex min-w-0 flex-col gap-3">
++      <div>
++        <p className="font-mono text-xs font-semibold break-all text-gray-900">{node.id}</p>
++        <p className="mt-1 text-xs text-gray-500">{t('CodeGraph.layer', { layer: node.layer })}</p>
++        <a
++          href={buildGithubUrl(codeGraph.repo, codeGraph.commit_sha, node.id)}
++          target="_blank"
++          rel="noopener noreferrer"
++          className="mt-1 inline-block text-xs text-blue-700 underline"
++        >
++          {t('CodeGraph.openGithub')}
++        </a>
++      </div>
++
++      <div>
++        <h4 className="mb-1 text-xs font-semibold text-gray-700">
++          {t('CodeGraph.symbols')} ({node.symbols.length})
++        </h4>
++        <ul className="max-h-48 overflow-y-auto font-mono text-xs break-all text-gray-700">
++          {node.symbols.map((symbol, index) => (
++            <li key={`${symbol}-${index}`} className="px-1 py-0.5">
++              {symbol}
++            </li>
++          ))}
++        </ul>
++      </div>
++
++      <FileLinks
++        title={t('CodeGraph.imports')}
++        files={edges.filter((edge) => edge.source === node.id).map((edge) => edge.target)}
++        onSelect={onSelect}
++      />
++      <FileLinks
++        title={t('CodeGraph.importedBy')}
++        files={edges.filter((edge) => edge.target === node.id).map((edge) => edge.source)}
++        onSelect={onSelect}
++      />
++    </div>
++  );
++}
+diff --git a/src/components/features/projects/code-graph/FlowView.tsx b/src/components/features/projects/code-graph/FlowView.tsx
+new file mode 100644
+index 0000000..ced94cc
+--- /dev/null
++++ b/src/components/features/projects/code-graph/FlowView.tsx
+@@ -0,0 +1,91 @@
++'use client';
++
++import { useState } from 'react';
++import MermaidDiagram from '@/components/ui/MermaidDiagram';
++import { useTranslation } from '@/lib/i18n';
++import type { CodeGraphFlow } from '@/types/codeGraph';
++import { useCodeGraphData } from './useCodeGraphData';
++
++// 백엔드 models/service_graph.py 의 FLOWS 고정 표와 같은 키다
++const FLOW_KEYS = ['search', 'publish', 'posts', 'auth'] as const;
++
++/** 서비스를 가로지르는 요청 경로를 시퀀스 다이어그램과 hop 별 요청·응답 스키마로 보여 준다. */
++export default function FlowView() {
++  const { t } = useTranslation('CodeGraph');
++  const [flowKey, setFlowKey] = useState<(typeof FLOW_KEYS)[number]>(FLOW_KEYS[0]);
++  const {
++    data: flow,
++    isLoading,
++    hasError,
++  } = useCodeGraphData<CodeGraphFlow>(`/api/code-graph/flows/${flowKey}`);
++
++  return (
++    <div>
++      <div className="mb-2 flex flex-wrap gap-1.5">
++        {FLOW_KEYS.map((key) => (
++          <button
++            key={key}
++            type="button"
++            aria-pressed={key === flowKey}
++            onClick={() => setFlowKey(key)}
++            className={`rounded-md border px-2.5 py-1 text-xs ${
++              key === flowKey
++                ? 'border-blue-700 bg-blue-50 text-blue-800'
++                : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'
++            }`}
++          >
++            {key}
++          </button>
++        ))}
++      </div>
++
++      {isLoading && <p className="text-sm text-gray-500">{t('CodeGraph.loading')}</p>}
++      {hasError && <p className="text-sm text-red-600">{t('CodeGraph.loadFailed')}</p>}
++
++      {flow && (
++        <>
++          <p className="text-sm font-medium">{flow.title}</p>
++          <MermaidDiagram chart={flow.mermaid} />
++          <div className="overflow-x-auto">
++            <table className="w-full text-left text-xs">
++              <thead className="border-b border-gray-300 text-gray-600">
++                <tr>
++                  <th className="p-1.5">{t('CodeGraph.hop')}</th>
++                  <th className="p-1.5">{t('CodeGraph.endpoint')}</th>
++                  <th className="p-1.5">{t('CodeGraph.requestSchema')}</th>
++                  <th className="p-1.5">{t('CodeGraph.responseSchema')}</th>
++                  <th className="p-1.5">{t('CodeGraph.callSites')}</th>
++                </tr>
++              </thead>
++              <tbody>
++                {flow.hops.map((hop) => (
++                  <tr
++                    key={`${hop.caller}-${hop.http_method}-${hop.path}`}
++                    className="border-b border-gray-200 align-top"
++                  >
++                    <td className="p-1.5 whitespace-nowrap">
++                      {hop.caller} → {hop.callee}
++                    </td>
++                    <td className="p-1.5 font-mono break-all">
++                      {hop.http_method} {hop.path}
++                    </td>
++                    <td className="p-1.5 font-mono">{hop.request_schema ?? '-'}</td>
++                    <td className="p-1.5 font-mono">{hop.response_schema ?? '-'}</td>
++                    <td className="p-1.5 font-mono break-all">
++                      {hop.call_sites.map((site) => (
++                        <div key={site}>{site}</div>
++                      ))}
++                      {!hop.verified && (
++                        <span className="text-amber-700">{t('CodeGraph.unverified')}</span>
++                      )}
++                    </td>
++                  </tr>
++                ))}
++              </tbody>
++            </table>
++          </div>
++        </>
++      )}
++    </div>
++  );
++}
+diff --git a/src/components/features/projects/code-graph/useCodeGraphData.ts b/src/components/features/projects/code-graph/useCodeGraphData.ts
+new file mode 100644
+index 0000000..dc520de
+--- /dev/null
++++ b/src/components/features/projects/code-graph/useCodeGraphData.ts
+@@ -0,0 +1,44 @@
++'use client';
++
++import { useEffect, useState } from 'react';
++
++interface FetchedResult<T> {
++  url: string;
++  data: T | null;
++  hasError: boolean;
++}
++
++/**
++ * 코드 그래프 BFF 응답 `{ success, data }` 를 읽는다.
++ * 결과에 url 을 같이 두어, url 이 바뀌면 effect 안에서 초기화하지 않고 이전 결과를 렌더 중에 버린다.
++ */
++export function useCodeGraphData<T>(url: string) {
++  const [fetched, setFetched] = useState<FetchedResult<T> | null>(null);
++
++  useEffect(() => {
++    const controller = new AbortController();
++
++    const load = async () => {
++      try {
++        const response = await fetch(url, { signal: controller.signal });
++        if (!response.ok) throw new Error(`HTTP ${response.status}`);
++        const body = (await response.json()) as { data: T };
++        setFetched({ url, data: body.data, hasError: false });
++      } catch (error) {
++        if (controller.signal.aborted) return;
++        console.error('코드 그래프 조회 실패:', error);
++        setFetched({ url, data: null, hasError: true });
++      }
++    };
++    void load();
++
++    return () => controller.abort();
++  }, [url]);
++
++  const current = fetched?.url === url ? fetched : null;
++  return {
++    data: current?.data ?? null,
++    isLoading: current === null,
++    hasError: current?.hasError ?? false,
++  };
++}
+diff --git a/src/constants/apiConfig.ts b/src/constants/apiConfig.ts
+index 48b35a9..335163f 100644
+--- a/src/constants/apiConfig.ts
++++ b/src/constants/apiConfig.ts
+@@ -32,6 +32,8 @@ export const API_CONFIG = {
+     AUTOCOMPLETE: 300,
+     /** 인기 검색어 캐시 시간 (5분) */
+     POPULAR_SEARCH: 300,
++    /** 코드 그래프 캐시 시간 (1분). 백엔드가 10분 캐시하고 재분석 저장 때 비운다 */
++    CODE_GRAPH: 60,
+   },
+ 
+   /**
+diff --git a/src/constants/projects.ts b/src/constants/projects.ts
+index b271685..dbc86e5 100644
+--- a/src/constants/projects.ts
++++ b/src/constants/projects.ts
+@@ -105,13 +105,12 @@ export const vansDevBlogProject: Project = {
+     {
+       name: '프론트엔드 (Next.js)',
+       description: 'React, Next.js 기반 프론트엔드',
+-      tech: ['Next.js', 'React', 'TypeScript', 'Tailwind CSS', 'Storybook'],
++      tech: ['Next.js', 'React', 'TypeScript', 'Tailwind CSS'],
+       features: [
+         '타이핑 효과가 있는 인터랙티브 홈페이지',
+         'JWT 기반 사용자 인증 시스템',
+         'Tiptap 에디터를 활용한 마크다운 작성',
+         '다국어 지원 (한국어/영어)',
+-        'Storybook을 활용한 컴포넌트 문서화',
+         '반응형 디자인',
+       ],
+     },
+@@ -190,20 +189,6 @@ export const vansDevBlogProject: Project = {
+       ],
+     },
+   ],
+-  architecture: {
+-    description: '마이크로서비스 아키텍처로 각 서비스가 독립적으로 배포되며 직접 통신합니다.',
+-    figmaUrl:
+-      'https://www.figma.com/board/BocKlSL17rlDR6YwWPjbeA/Architecture-Diagram?node-id=0-1&t=vIojgniIvKrQwZAy-1',
+-    dbFigmaUrl: 'https://match-glory-07750383.figma.site',
+-    benefits: [
+-      '각 서비스별 독립적인 배포 및 관리 (각 백엔드 서버 및 db, 프론트엔드 서버, 각 api 라우트 서버)',
+-      '다양한 기술 스택 학습 및 적용 (Spring Boot, NestJS, Django, Next.js)',
+-      '한 서버 장애 발생시에도 나머지 서비스는 정상 동작',
+-      '서비스별 최적화된 데이터베이스 선택 (MariaDB, MongoDB, Elasticsearch)',
+-      '기능별 코드 분리로 유지보수성 향상',
+-      '개인 프로젝트 내에서 풀스택 개발 경험 확장',
+-    ],
+-  },
+   impact: '마이크로서비스 아키텍처 설계 및 구현, 독립적인 서비스 배포, 확장성 있는 시스템 구축',
+   totalTech: [
+     'Next.js',
+@@ -223,6 +208,5 @@ export const vansDevBlogProject: Project = {
+     'OAuth 2.0',
+     'Tailwind CSS',
+     'Sharp',
+-    'Storybook',
+   ],
+ };
+diff --git a/src/lib/code-graph/__tests__/graph.test.ts b/src/lib/code-graph/__tests__/graph.test.ts
+new file mode 100644
+index 0000000..0a93f96
+--- /dev/null
++++ b/src/lib/code-graph/__tests__/graph.test.ts
+@@ -0,0 +1,144 @@
++import { describe, it, expect } from 'vitest';
++import type { CodeGraph, GraphEdge } from '@/types/codeGraph';
++import {
++  buildEgoChart,
++  buildGithubUrl,
++  buildLayerChart,
++  collectEgoNetwork,
++  isCodeGraphKey,
++} from '@/lib/code-graph/graph';
++
++function edge(source: string, target: string, status: GraphEdge['status'] = 'valid'): GraphEdge {
++  return { source, target, status };
++}
++
++// page → card → api → types, 그리고 layout → card
++const EDGES = [
++  edge('page.tsx', 'card.tsx'),
++  edge('layout.tsx', 'card.tsx'),
++  edge('card.tsx', 'api.ts'),
++  edge('api.ts', 'types.ts'),
++];
++
++describe('collectEgoNetwork', () => {
++  it('1-hop 은 직접 import 하는 파일과 직접 import 되는 파일만 고른다', () => {
++    const ego = collectEgoNetwork(EDGES, 'card.tsx', 1);
++
++    expect(ego.upstream.sort()).toEqual(['layout.tsx', 'page.tsx']);
++    expect(ego.downstream).toEqual(['api.ts']);
++    expect(ego.edges).toHaveLength(3);
++  });
++
++  it('hop 을 늘리면 간접 의존까지 넓어진다', () => {
++    const ego = collectEgoNetwork(EDGES, 'card.tsx', 2);
++
++    expect(ego.downstream).toEqual(['api.ts', 'types.ts']);
++    expect(ego.edges).toHaveLength(4);
++  });
++
++  it('순환이 있어도 끝나고 중심 파일을 결과에 넣지 않으며 엣지를 중복하지 않는다', () => {
++    const cycle = [edge('a.ts', 'b.ts'), edge('b.ts', 'a.ts')];
++
++    const ego = collectEgoNetwork(cycle, 'a.ts', 3);
++
++    expect(ego.upstream).toEqual(['b.ts']);
++    expect(ego.downstream).toEqual(['b.ts']);
++    expect(ego.edges).toHaveLength(2);
++  });
++
++  it('엣지가 없는 파일은 자기 자신만 남는다', () => {
++    const ego = collectEgoNetwork(EDGES, 'orphan.ts', 3);
++
++    expect(ego).toEqual({ center: 'orphan.ts', upstream: [], downstream: [], edges: [] });
++  });
++});
++
++describe('buildEgoChart', () => {
++  it('경로를 노드 id 로 쓰지 않아 Next.js 의 대괄호·괄호 경로를 그대로 라벨에 담는다', () => {
++    const path = 'src/app/api/(server)/[id]/route.ts';
++    const chart = buildEgoChart(collectEgoNetwork([edge(path, 'b.ts')], path, 1));
++
++    expect(chart).toContain('n0["src/app/api/(server)/[id]<br/>route.ts"]:::center');
++    expect(chart).toContain('n1["b.ts"]:::downstream');
++    expect(chart).toContain('n0 --> n1');
++  });
++
++  it('라벨의 특수문자를 엔티티로 바꿔 mermaid 문법과 HTML 을 깨지 않는다', () => {
++    const chart = buildEgoChart(collectEgoNetwork([], 'a"<img>&#.ts', 1));
++
++    expect(chart).toContain('n0["a#34;#60;img#62;#38;#35;.ts"]');
++  });
++
++  it('위반 엣지만 선언 순서 번호로 빨갛게 칠한다', () => {
++    const chart = buildEgoChart({
++      center: 'a.ts',
++      upstream: [],
++      downstream: ['b.ts', 'c.ts'],
++      edges: [edge('a.ts', 'b.ts'), edge('a.ts', 'c.ts', 'violation')],
++    });
++
++    expect(chart).toContain('linkStyle 1 stroke:#dc2626');
++    expect(chart).not.toContain('linkStyle 0');
++  });
++});
++
++describe('buildLayerChart', () => {
++  const codeGraph = {
++    layers: [
++      { id: 'app', may_import: ['lib'], file_count: 2 },
++      { id: 'lib', may_import: [], file_count: 1 },
++    ],
++    graph: {
++      nodes: [
++        { id: 'a1', layer: 'app' },
++        { id: 'a2', layer: 'app' },
++        { id: 'l1', layer: 'lib' },
++        { id: 'main', layer: 'root' },
++      ],
++      edges: [
++        edge('a1', 'a2'),
++        edge('a1', 'l1'),
++        edge('a2', 'l1'),
++        edge('l1', 'a1', 'violation'),
++        edge('main', 'a1'),
++      ],
++    },
++  } as unknown as CodeGraph;
++
++  it('레이어 쌍별로 건수를 합치고 같은 레이어 안의 import 는 빼며 root 도 그린다', () => {
++    const chart = buildLayerChart(codeGraph);
++
++    expect(chart).toContain('l0["app (2)"]');
++    expect(chart).toContain('l2["root (1)"]');
++    expect(chart).toContain('l0 -->|2| l1');
++    expect(chart).toContain('l1 -->|1| l0');
++    expect(chart).toContain('l2 -->|1| l0');
++    expect(chart).not.toContain('l0 --> l0');
++  });
++
++  it('위반이 든 쌍만 빨갛게 칠한다', () => {
++    const chart = buildLayerChart(codeGraph);
++
++    expect(chart).toContain('linkStyle 1 stroke:#dc2626');
++    expect(chart).not.toContain('linkStyle 0');
++    expect(chart).not.toContain('linkStyle 2');
++  });
++});
++
++describe('isCodeGraphKey', () => {
++  it.each(['vans_story', 'vans-story', 'search'])('%s 는 통과한다', (value) => {
++    expect(isCodeGraphKey(value)).toBe(true);
++  });
++
++  it.each(['..', '../secret', 'a/b', 'a%2Fb', 'a.b', ''])('%s 는 거른다', (value) => {
++    expect(isCodeGraphKey(value)).toBe(false);
++  });
++});
++
++describe('buildGithubUrl', () => {
++  it('커밋에 고정하고 경로의 대괄호를 인코딩한다', () => {
++    expect(buildGithubUrl('vans_story', 'abc', 'src/app/[id]/page.tsx')).toBe(
++      'https://github.com/JONGHYUNVAN/vans_story/blob/abc/src/app/%5Bid%5D/page.tsx',
++    );
++  });
++});
+diff --git a/src/lib/code-graph/graph.ts b/src/lib/code-graph/graph.ts
+new file mode 100644
+index 0000000..7d168a0
+--- /dev/null
++++ b/src/lib/code-graph/graph.ts
+@@ -0,0 +1,161 @@
++import type { CodeGraph, GraphEdge } from '@/types/codeGraph';
++
++const GITHUB_OWNER = 'JONGHYUNVAN';
++const VIOLATION_LINK_STYLE = 'stroke:#dc2626,stroke-width:2px,color:#dc2626';
++
++/** 선택한 파일과 N-hop 안의 파일들. 순환에 든 파일은 upstream·downstream 양쪽에 나온다. */
++export interface EgoNetwork {
++  center: string;
++  upstream: string[];
++  downstream: string[];
++  edges: GraphEdge[];
++}
++
++/** BFF 가 백엔드 경로에 넣기 전에 저장소·흐름 키를 검사한다. 점과 슬래시를 막아 경로 이탈을 막는다. */
++export function isCodeGraphKey(value: string): boolean {
++  return /^[A-Za-z0-9_-]+$/.test(value);
++}
++
++export function buildGithubUrl(repo: string, commitSha: string, path: string): string {
++  return `https://github.com/${GITHUB_OWNER}/${repo}/blob/${commitSha}/${encodeURI(path)}`;
++}
++
++function walk(edges: GraphEdge[], center: string, hops: number, isUpstream: boolean) {
++  const reached = new Set([center]);
++  const walked = new Set<GraphEdge>();
++  let frontier = new Set([center]);
++
++  for (let hop = 0; hop < hops && frontier.size > 0; hop += 1) {
++    const next = new Set<string>();
++    for (const edge of edges) {
++      const [from, to] = isUpstream ? [edge.target, edge.source] : [edge.source, edge.target];
++      if (!frontier.has(from)) continue;
++      walked.add(edge);
++      if (!reached.has(to)) {
++        reached.add(to);
++        next.add(to);
++      }
++    }
++    frontier = next;
++  }
++
++  reached.delete(center);
++  return { files: [...reached], edges: walked };
++}
++
++/**
++ * 영향 반경을 계산한다. 엣지는 "source 가 target 을 import 한다"이므로
++ * upstream 은 이 파일을 쓰는 쪽(바꾸면 깨지는 곳), downstream 은 이 파일이 쓰는 쪽이다.
++ */
++export function collectEgoNetwork(edges: GraphEdge[], center: string, hops: number): EgoNetwork {
++  const upstream = walk(edges, center, hops, true);
++  const downstream = walk(edges, center, hops, false);
++  return {
++    center,
++    upstream: upstream.files,
++    downstream: downstream.files,
++    edges: [...new Set([...upstream.edges, ...downstream.edges])],
++  };
++}
++
++// 라벨은 저장소 코드에서 온 값이고 MermaidDiagram 이 securityLevel loose 로 그리므로 특수문자를 엔티티로 바꾼다.
++function escapeLabel(text: string): string {
++  return text.replace(/[#"<>&]/g, (char) => `#${char.charCodeAt(0)};`);
++}
++
++function fileLabel(path: string): string {
++  const slash = path.lastIndexOf('/');
++  if (slash < 0) return escapeLabel(path);
++  return `${escapeLabel(path.slice(0, slash))}<br/>${escapeLabel(path.slice(slash + 1))}`;
++}
++
++interface ChartEdge {
++  from: string;
++  to: string;
++  label?: string;
++  isViolation: boolean;
++}
++
++function appendEdges(lines: string[], edges: ChartEdge[]): void {
++  edges.forEach(({ from, to, label }) => {
++    lines.push(label ? `  ${from} -->|${label}| ${to}` : `  ${from} --> ${to}`);
++  });
++  // linkStyle 번호는 위에서 선언한 엣지 순서다
++  edges.forEach(({ isViolation }, index) => {
++    if (isViolation) lines.push(`  linkStyle ${index} ${VIOLATION_LINK_STYLE}`);
++  });
++}
++
++/** 선택한 파일 중심의 부분 그래프. 파일 경로는 mermaid 문법에 안 맞으므로 노드 id 는 번호를 쓴다. */
++export function buildEgoChart(ego: EgoNetwork): string {
++  const upstream = new Set(ego.upstream);
++  const downstreamOnly = ego.downstream.filter((file) => !upstream.has(file));
++  const classed = [
++    [ego.center, 'center'],
++    ...ego.upstream.map((file) => [file, 'upstream']),
++    ...downstreamOnly.map((file) => [file, 'downstream']),
++  ];
++  const ids = new Map(classed.map(([file], index) => [file, `n${index}`]));
++
++  const lines = [
++    'flowchart LR',
++    '  classDef center fill:#1d4ed8,stroke:#1e3a8a,color:#ffffff',
++    '  classDef upstream fill:#ffedd5,stroke:#ea580c,color:#7c2d12',
++    '  classDef downstream fill:#dbeafe,stroke:#2563eb,color:#1e3a8a',
++    ...classed.map(([file, kind]) => `  ${ids.get(file)}["${fileLabel(file)}"]:::${kind}`),
++  ];
++  appendEdges(
++    lines,
++    ego.edges.map((edge) => ({
++      from: ids.get(edge.source) ?? '',
++      to: ids.get(edge.target) ?? '',
++      isViolation: edge.status === 'violation',
++    })),
++  );
++  return lines.join('\n');
++}
++
++/** 레이어 사이 import 건수 요약. 선언 순서대로 그리고 위반이 하나라도 있는 쌍은 빨갛게 표시한다. */
++export function buildLayerChart(codeGraph: CodeGraph): string {
++  const { nodes, edges } = codeGraph.graph;
++  const layerOf = new Map(nodes.map((node) => [node.id, node.layer]));
++  const fileCounts = new Map<string, number>();
++  nodes.forEach((node) => fileCounts.set(node.layer, (fileCounts.get(node.layer) ?? 0) + 1));
++
++  const layerIds = [
++    ...new Set([...codeGraph.layers.map((layer) => layer.id), ...fileCounts.keys()]),
++  ];
++  const ids = new Map(layerIds.map((layer, index) => [layer, `l${index}`]));
++
++  const pairs = new Map<
++    string,
++    { from: string; to: string; count: number; isViolation: boolean }
++  >();
++  for (const edge of edges) {
++    const from = layerOf.get(edge.source);
++    const to = layerOf.get(edge.target);
++    if (!from || !to || from === to) continue;
++    const key = `${from}\n${to}`;
++    const pair = pairs.get(key) ?? { from, to, count: 0, isViolation: false };
++    pair.count += 1;
++    pair.isViolation ||= edge.status === 'violation';
++    pairs.set(key, pair);
++  }
++
++  const lines = [
++    'flowchart TD',
++    ...layerIds.map(
++      (layer) => `  ${ids.get(layer)}["${escapeLabel(layer)} (${fileCounts.get(layer) ?? 0})"]`,
++    ),
++  ];
++  appendEdges(
++    lines,
++    [...pairs.values()].map((pair) => ({
++      from: ids.get(pair.from) ?? '',
++      to: ids.get(pair.to) ?? '',
++      label: String(pair.count),
++      isViolation: pair.isViolation,
++    })),
++  );
++  return lines.join('\n');
++}
+diff --git a/src/lib/i18n.ts b/src/lib/i18n.ts
+index 077ef9e..42194de 100644
+--- a/src/lib/i18n.ts
++++ b/src/lib/i18n.ts
+@@ -9,6 +9,7 @@ import koAuth from '@/messages/ko/auth.json';
+ import koPost from '@/messages/ko/post.json';
+ import koError from '@/messages/ko/error.json';
+ import koAbout from '@/messages/ko/about.json';
++import koCodeGraph from '@/messages/ko/codeGraph.json';
+ import koAlgorithm from '@/messages/ko/tech/algorithm.json';
+ import koDatabase from '@/messages/ko/tech/database.json';
+ import koFrameworks from '@/messages/ko/tech/frameworks.json';
+@@ -22,6 +23,7 @@ import enAuth from '@/messages/en/auth.json';
+ import enPost from '@/messages/en/post.json';
+ import enError from '@/messages/en/error.json';
+ import enAbout from '@/messages/en/about.json';
++import enCodeGraph from '@/messages/en/codeGraph.json';
+ import enAlgorithm from '@/messages/en/tech/algorithm.json';
+ import enDatabase from '@/messages/en/tech/database.json';
+ import enFrameworks from '@/messages/en/tech/frameworks.json';
+@@ -45,6 +47,7 @@ export const translations = {
+     koPost,
+     koError,
+     koAbout,
++    koCodeGraph,
+     koAlgorithm,
+     koDatabase,
+     koFrameworks,
+@@ -58,6 +61,7 @@ export const translations = {
+     enPost,
+     enError,
+     enAbout,
++    enCodeGraph,
+     enAlgorithm,
+     enDatabase,
+     enFrameworks,
+diff --git a/src/messages/__tests__/codeGraphMessages.test.ts b/src/messages/__tests__/codeGraphMessages.test.ts
+new file mode 100644
+index 0000000..80b82c4
+--- /dev/null
++++ b/src/messages/__tests__/codeGraphMessages.test.ts
+@@ -0,0 +1,11 @@
++import { describe, it, expect } from 'vitest';
++import enCodeGraph from '@/messages/en/codeGraph.json';
++import koCodeGraph from '@/messages/ko/codeGraph.json';
++
++describe('codeGraph.json (ko/en)', () => {
++  it('두 언어의 키 집합이 같다', () => {
++    expect(Object.keys(koCodeGraph.CodeGraph).sort()).toEqual(
++      Object.keys(enCodeGraph.CodeGraph).sort(),
++    );
++  });
++});
+diff --git a/src/messages/en/codeGraph.json b/src/messages/en/codeGraph.json
+new file mode 100644
+index 0000000..b8bd1b6
+--- /dev/null
++++ b/src/messages/en/codeGraph.json
+@@ -0,0 +1,42 @@
++{
++  "CodeGraph": {
++    "title": "Code Graph",
++    "description": "Generated by analyzing the actual repositories instead of a hand-drawn diagram. Shows file dependencies, structural diagnostics, and request flows across services.",
++    "loading": "Loading...",
++    "loadFailed": "Could not load the code graph.",
++    "empty": "No repositories have been analyzed yet.",
++    "flowsTab": "E2E flows",
++    "copyContext": "Copy AI context",
++    "copied": "Copied.",
++    "copyFailed": "Could not copy.",
++    "analyze": "Re-analyze",
++    "analyzeQueued": "Analysis started. Refresh in a minute or two to see the result.",
++    "analyzeStored": "The latest commit has already been analyzed.",
++    "analyzeFailed": "Could not request the analysis.",
++    "layerHint": "Import counts between layers. Red lines break the layer rules.",
++    "overview": "Overview",
++    "hops": "Depth {count}",
++    "upstreamCount": "{count} files use this file",
++    "downstreamCount": "This file uses {count} files",
++    "searchPlaceholder": "Search files",
++    "searchEmpty": "No matching files.",
++    "violations": "Layer violations",
++    "cycles": "Circular imports",
++    "orphans": "Orphan files",
++    "hubs": "Hub files",
++    "hubNote": "used by {in} · uses {out}",
++    "selectHint": "Pick a file on the left to see what a change to it would affect.",
++    "techStack": "Tech stack",
++    "layer": "Layer: {layer}",
++    "openGithub": "Open on GitHub",
++    "symbols": "Symbols",
++    "imports": "Imports",
++    "importedBy": "Imported by",
++    "hop": "Hop",
++    "endpoint": "Endpoint",
++    "requestSchema": "Request",
++    "responseSchema": "Response",
++    "callSites": "Call sites",
++    "unverified": "Call site not found"
++  }
++}
+diff --git a/src/messages/ko/codeGraph.json b/src/messages/ko/codeGraph.json
+new file mode 100644
+index 0000000..24b3576
+--- /dev/null
++++ b/src/messages/ko/codeGraph.json
+@@ -0,0 +1,42 @@
++{
++  "CodeGraph": {
++    "title": "코드 그래프",
++    "description": "손으로 그린 구조도 대신, 실제 저장소 코드를 분석한 결과입니다. 파일 의존 관계와 구조 진단, 서비스 간 요청 흐름을 보여 줍니다.",
++    "loading": "불러오는 중...",
++    "loadFailed": "코드 그래프를 불러오지 못했습니다.",
++    "empty": "아직 분석한 저장소가 없습니다.",
++    "flowsTab": "e2e 흐름",
++    "copyContext": "AI 컨텍스트 복사",
++    "copied": "복사했습니다.",
++    "copyFailed": "복사하지 못했습니다.",
++    "analyze": "재분석",
++    "analyzeQueued": "분석을 시작했습니다. 1~2분 뒤 새로고침하면 반영됩니다.",
++    "analyzeStored": "이미 최신 커밋을 분석했습니다.",
++    "analyzeFailed": "재분석을 요청하지 못했습니다.",
++    "layerHint": "레이어 사이 import 건수입니다. 빨간 선은 규칙을 어긴 방향입니다.",
++    "overview": "전체 보기",
++    "hops": "깊이 {count}",
++    "upstreamCount": "이 파일을 쓰는 파일 {count}개",
++    "downstreamCount": "이 파일이 쓰는 파일 {count}개",
++    "searchPlaceholder": "파일 검색",
++    "searchEmpty": "일치하는 파일이 없습니다.",
++    "violations": "레이어 위반",
++    "cycles": "순환 참조",
++    "orphans": "고립 파일",
++    "hubs": "허브 파일",
++    "hubNote": "사용 {in} · 의존 {out}",
++    "selectHint": "왼쪽 목록에서 파일을 고르면 그 파일을 고쳤을 때의 영향 범위가 보입니다.",
++    "techStack": "기술 스택",
++    "layer": "레이어: {layer}",
++    "openGithub": "GitHub에서 열기",
++    "symbols": "심볼",
++    "imports": "import",
++    "importedBy": "사용하는 파일",
++    "hop": "구간",
++    "endpoint": "엔드포인트",
++    "requestSchema": "요청",
++    "responseSchema": "응답",
++    "callSites": "호출 코드",
++    "unverified": "호출 코드 미확인"
++  }
++}
+diff --git a/src/types/codeGraph.ts b/src/types/codeGraph.ts
+new file mode 100644
+index 0000000..3ba626f
+--- /dev/null
++++ b/src/types/codeGraph.ts
+@@ -0,0 +1,89 @@
++/** 코드 그래프 API 응답. 원본은 vans_devblog_fastapi `app/schemas/code_graph.py` 다. */
++
++export interface CodeGraphSummary {
++  repo: string;
++  commit_sha: string;
++  analyzed_at: string;
++  violation_count: number;
++  cycle_count: number;
++  orphan_count: number;
++  hub_count: number;
++}
++
++export interface GraphLayer {
++  id: string;
++  may_import: string[];
++  file_count: number;
++}
++
++export interface LayerViolation {
++  source: string;
++  target: string;
++  from_layer: string;
++  to_layer: string;
++}
++
++export interface HubFile {
++  path: string;
++  in_degree: number;
++  out_degree: number;
++  symbol_count: number;
++}
++
++export interface GraphDiagnostics {
++  layer_violations: LayerViolation[];
++  cycles: string[][];
++  orphan_files: string[];
++  hub_files: HubFile[];
++}
++
++export interface GraphNode {
++  id: string;
++  layer: string;
++  symbols: string[];
++  in_degree: number;
++  out_degree: number;
++}
++
++export interface GraphEdge {
++  source: string;
++  target: string;
++  status: 'valid' | 'violation';
++}
++
++export interface CodeGraph {
++  repo: string;
++  commit_sha: string;
++  analyzed_at: string;
++  tech_stack: string[];
++  layers: GraphLayer[];
++  diagnostics: GraphDiagnostics;
++  graph: {
++    nodes: GraphNode[];
++    edges: GraphEdge[];
++  };
++}
++
++export interface CodeGraphAnalysis {
++  repo: string;
++  commit_sha: string;
++  status: 'stored' | 'queued';
++}
++
++export interface FlowHop {
++  caller: string;
++  callee: string;
++  http_method: string;
++  path: string;
++  request_schema: string | null;
++  response_schema: string | null;
++  call_sites: string[];
++  verified: boolean;
++}
++
++export interface CodeGraphFlow {
++  flow: string;
++  title: string;
++  hops: FlowHop[];
++  mermaid: string;
++}
+diff --git a/src/types/project.ts b/src/types/project.ts
+index 62af063..8771b19 100644
+--- a/src/types/project.ts
++++ b/src/types/project.ts
+@@ -14,9 +14,7 @@ export interface ProjectService {
+ export interface ProjectArchitecture {
+   description: string;
+   benefits: string[];
+-  imagePath?: string;
+-  figmaUrl?: string;
+-  dbFigmaUrl?: string;
++  imagePath: string;
+ }
+ 
+ /**
+@@ -32,7 +30,7 @@ export interface Project {
+   date: string;
+   category: string;
+   services: ProjectService[];
+-  architecture: ProjectArchitecture;
++  architecture?: ProjectArchitecture;
+   impact: string;
+   totalTech: string[];
+ }

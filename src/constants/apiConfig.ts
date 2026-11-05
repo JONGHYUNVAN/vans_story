@@ -32,6 +32,8 @@ export const API_CONFIG = {
     AUTOCOMPLETE: 300,
     /** 인기 검색어 캐시 시간 (5분) */
     POPULAR_SEARCH: 300,
+    /** 코드 그래프 캐시 시간 (1분). 백엔드가 10분 캐시하고 재분석 저장 때 비운다 */
+    CODE_GRAPH: 60,
   },
 
   /**

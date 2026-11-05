@@ -6,10 +6,10 @@ import {
   ProjectHeader,
   ProjectCard,
   TechStack,
-  Architecture,
   Services,
   Impact,
 } from '@/components/features/projects';
+import CodeGraphViewer from '@/components/features/projects/code-graph/CodeGraphViewer';
 
 export default function VansDevBlogPage() {
   const [selectedService, setSelectedService] = useState<string | null>(null);
@@ -31,7 +31,7 @@ export default function VansDevBlogPage() {
             selectedTech={selectedTech}
             onTechSelect={setSelectedTech}
           />
-          <Architecture architecture={vansDevBlogProject.architecture} />
+          <CodeGraphViewer />
           <Services
             services={vansDevBlogProject.services}
             selectedService={selectedService}

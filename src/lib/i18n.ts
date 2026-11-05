@@ -9,6 +9,7 @@ import koAuth from '@/messages/ko/auth.json';
 import koPost from '@/messages/ko/post.json';
 import koError from '@/messages/ko/error.json';
 import koAbout from '@/messages/ko/about.json';
+import koCodeGraph from '@/messages/ko/codeGraph.json';
 import koAlgorithm from '@/messages/ko/tech/algorithm.json';
 import koDatabase from '@/messages/ko/tech/database.json';
 import koFrameworks from '@/messages/ko/tech/frameworks.json';
@@ -22,6 +23,7 @@ import enAuth from '@/messages/en/auth.json';
 import enPost from '@/messages/en/post.json';
 import enError from '@/messages/en/error.json';
 import enAbout from '@/messages/en/about.json';
+import enCodeGraph from '@/messages/en/codeGraph.json';
 import enAlgorithm from '@/messages/en/tech/algorithm.json';
 import enDatabase from '@/messages/en/tech/database.json';
 import enFrameworks from '@/messages/en/tech/frameworks.json';
@@ -45,6 +47,7 @@ export const translations = {
     koPost,
     koError,
     koAbout,
+    koCodeGraph,
     koAlgorithm,
     koDatabase,
     koFrameworks,
@@ -58,6 +61,7 @@ export const translations = {
     enPost,
     enError,
     enAbout,
+    enCodeGraph,
     enAlgorithm,
     enDatabase,
     enFrameworks,

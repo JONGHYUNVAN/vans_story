@@ -156,7 +156,7 @@ const DARK_DETAIL: PostDetailTheme = {
 };
 const LIGHT_DETAIL: PostDetailTheme = {
   textClass: 'text-gray-800',
-  proseClass: 'prose prose-gray max-w-none',
+  proseClass: 'prose prose-gray max-w-none [&_th]:!bg-gray-100',
   tagClass: 'bg-gray-100 text-gray-700',
   showMeta: false,
 };

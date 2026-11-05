@@ -23,8 +23,9 @@ export function Viewer({ content }: { content: string | object }) {
     immediatelyRender: false,
   });
 
+  // 표 머리글 색은 여기서 정하지 않는다. 테마의 detail.proseClass가 정한다
   return (
-    <div className="prose prose-gray dark:prose-invert max-w-none [&_p]:mb-1! [&_p]:whitespace-pre-wrap! [&_pre]:my-4! [&_pre]:rounded-lg! [&_pre]:bg-[#1E1E1E]! [&_pre]:p-4! [&_pre]:text-white! [&_pre_code]:font-mono! [&_pre_code]:text-sm! [&_table]:w-full! [&_table]:border-collapse! [&_td]:border! [&_td]:border-gray-300! [&_td]:p-2! [&_th]:border! [&_th]:border-gray-300! [&_th]:bg-gray-100! [&_th]:p-2! [&_th]:font-bold!">
+    <div className="post-body prose max-w-none prose-gray dark:prose-invert [&_p]:whitespace-pre-wrap! [&_pre]:my-4! [&_pre]:rounded-lg! [&_pre]:bg-[#1E1E1E]! [&_pre]:p-4! [&_pre]:text-white! [&_pre_code]:font-mono! [&_pre_code]:text-sm! [&_table]:w-full! [&_table]:border-collapse! [&_td]:border! [&_td]:border-gray-300! [&_td]:p-2! [&_th]:border! [&_th]:border-gray-300! [&_th]:p-2! [&_th]:font-bold!">
       <EditorContent editor={editor} />
     </div>
   );

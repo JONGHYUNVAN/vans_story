@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@plugin '@tailwindcss/typography';
 
 @theme {
   --font-sans:
@@ -113,6 +114,36 @@
   50% {
     transform: translateX(25%);
   }
+}
+
+/* prose가 인라인 코드와 인용문에 붙이는 따옴표를 뺀다 */
+.ProseMirror code::before,
+.ProseMirror code::after,
+.ProseMirror blockquote p::before,
+.ProseMirror blockquote p::after {
+  content: none;
+}
+
+/* 게시글 본문(Viewer) 간격. 전역 .ProseMirror p가 prose보다 우선하므로 여기서 정한다 */
+.post-body .ProseMirror > :first-child {
+  margin-top: 0;
+}
+
+.post-body .ProseMirror > p {
+  margin: 1em 0;
+}
+
+.post-body .ProseMirror li p {
+  margin: 0.25em 0;
+}
+
+.post-body .ProseMirror > hr {
+  margin: 2em 0;
+}
+
+/* 옛 글이 간격을 만들려고 넣은 빈 문단. 문단 여백이 생겼으니 더 띄우지 않는다 */
+.post-body .ProseMirror > p:has(> br:only-child) {
+  display: none;
 }
 
 /* 에디터 기본 스타일 */

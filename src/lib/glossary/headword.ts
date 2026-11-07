@@ -1,3 +1,9 @@
+/**
+ * 표제어 응답(/api/glossary/headwords/{key})을 글 페이지 항목 모양으로 맞추는 순수 함수.
+ * 툴팁 본문(GlossaryTooltipBody)이 PostGlossaryItem 한 타입만 알게 하려는 것이다: 글 페이지에서는 글 단위 응답에서,
+ * 글 페이지 밖에서는 표제어 응답에서 온 값을 같은 컴포넌트가 그린다(08 문서 D-66 절충안).
+ * 다른 뜻 목록도 글 단위 응답과 같은 규칙으로 만든다(이 뜻을 뺀 승인된 뜻 전부).
+ */
 import type { GlossaryHeadword, PostGlossaryItem } from '@/types/glossary';
 
 /**
@@ -16,7 +22,7 @@ export function glossaryItemFromHeadword(
     headword_key: headword.key,
     surface: '',
     section_id: '',
-    term_ko: sense.term_ko || headword.term_ko,
+    term_ko: sense.term_ko || headword.term_ko, // 뜻마다 표기가 다를 때만 뜻의 값이 있다(백엔드 glossary_views 와 같은 규칙)
     term_en: headword.term_en,
     domains: sense.domains,
     definition: sense.definition,

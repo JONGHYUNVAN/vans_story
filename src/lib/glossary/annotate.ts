@@ -1,3 +1,10 @@
+/**
+ * TipTap JSON 본문에 용어 인라인 노드를 끼워 넣는 순수 함수 (FastAPI 설계 08 문서 2.8절, D-66).
+ * 글 페이지의 Viewer 가 렌더 직전에 부른다. 입력은 승인된 항목만 담긴 글 단위 응답이라 여기서는 상태를 보지 않는다.
+ * 표면형(surface)은 백엔드가 코드 밖 본문에서 글자 그대로 확인한 문자열이라 형태소 분석 없이 정확 일치로 찾고,
+ * 첫 등장 하나만 감싼다(같은 용어마다 밑줄이 되풀이되면 본문이 어지럽다). 코드 블록·code 마크 안은 건너뛴다.
+ * 입력을 바꾸지 않고 복사본을 돌려주며, 못 찾은 항목은 missing 으로 알려 글 끝 "용어" 블록에만 남게 한다.
+ */
 import type { JSONContent } from '@tiptap/core';
 import type { PostGlossaryItem } from '@/types/glossary';
 
@@ -7,6 +14,7 @@ export const GLOSSARY_TERM_NODE = 'glossaryTerm';
 /** 감쌀 때 필요한 항목 정보만. 테스트와 다른 호출처가 전체 항목을 만들 필요가 없게 */
 export type GlossaryTarget = Pick<PostGlossaryItem, 'sense_key' | 'headword_key' | 'surface'>;
 
+/** annotateGlossary 의 결과. content 는 깊은 복사본이라 원본 글 데이터는 그대로다 */
 export interface AnnotateGlossaryResult {
   content: JSONContent;
   /** 본문에서 surface 를 찾지 못한 항목의 surface (문서 순서가 아니라 items 순서) */
@@ -42,10 +50,12 @@ function wrapFirstOccurrence(parent: JSONContent, item: GlossaryTarget): boolean
 
   for (let index = 0; index < children.length; index += 1) {
     const child = children[index];
+    // 코드 블록 안 식별자는 용어가 아니고, 이미 감싼 노드를 다시 감싸면 노드 뷰가 중첩된다
     if (child.type === 'codeBlock' || child.type === GLOSSARY_TERM_NODE) continue;
 
     if (child.type === 'text') {
-      if (typeof child.text !== 'string' || hasCodeMark(child)) continue;
+      if (typeof child.text !== 'string' || hasCodeMark(child)) continue; // 인라인 코드도 같은 이유
+      // 한 텍스트 노드 안에서만 찾는다. 마크 경계에 걸친 표면형(일부만 굵게)은 못 찾고 missing 으로 간다
       const at = child.text.indexOf(item.surface);
       if (at < 0) continue;
 

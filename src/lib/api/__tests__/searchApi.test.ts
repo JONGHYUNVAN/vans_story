@@ -1,3 +1,4 @@
+// fetchSearchApi: 서버→FastAPI 조회의 실패 계약(404·오류·예외는 null, 404 는 경고 없음)과 캐시 옵션 전달
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fetchSearchApi } from '@/lib/api/searchApi';
 

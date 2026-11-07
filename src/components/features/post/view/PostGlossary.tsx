@@ -1,3 +1,8 @@
+/**
+ * 글 끝 "용어" 블록 (08 문서 2.8절, Q-29: 접힘, 태그 아래). PostDetail 이 서버에서 받은 글 단위 응답을 넘긴다.
+ * 본문에서 표면형을 못 찾아 밑줄이 안 생긴 용어도 여기에는 나오므로, 툴팁이 놓친 용어의 안전망이다.
+ * 응답에는 승인된 항목만 있어 상태를 다시 보지 않는다. 다른 영역의 뜻은 개수만 적는다(링크는 전역 페이지 뒤, G-9).
+ */
 'use client';
 
 import { useTranslation } from '@/lib/i18n';
@@ -5,6 +10,7 @@ import { formatDomains, formatTerm } from '@/lib/glossary/format';
 import type { PostGlossaryPublic } from '@/types/glossary';
 
 interface PostGlossaryProps {
+  /** 글 단위 응답. 사람이 쓴 글·조회 실패는 null */
   data: PostGlossaryPublic | null;
 }
 

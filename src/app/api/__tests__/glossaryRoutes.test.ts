@@ -1,3 +1,4 @@
+// 용어 사전·제작 기록 BFF 4개: 경로 인자·쿼리 검증(400)과 FastAPI 로 넘기는 URL·캐시 옵션
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET as getPostGlossary } from '@/app/api/glossary/posts/[id]/route';

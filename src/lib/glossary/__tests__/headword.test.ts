@@ -1,3 +1,4 @@
+// glossaryItemFromHeadword: 표제어 응답 → 글 페이지 항목 변환(표기 폴백, 다른 뜻 목록, 없는 뜻은 null)
 import { describe, it, expect } from 'vitest';
 import { glossaryItemFromHeadword } from '@/lib/glossary/headword';
 import type { GlossaryHeadword } from '@/types/glossary';

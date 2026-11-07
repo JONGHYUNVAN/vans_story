@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// GlossaryTerm 확장: annotateGlossary 결과가 TipTap 스키마를 통과하고 data-sense-key span 으로 렌더되는지
 import { describe, it, expect } from 'vitest';
 import { Editor } from '@tiptap/core';
 import { EditorExtensions } from '@/components/features/post/editor/EditorExtensions';

@@ -1,3 +1,4 @@
+// annotateGlossary: 첫 등장만 감싸기, 코드 건너뛰기, 마크 보존, 못 찾은 항목의 missing
 import { describe, it, expect } from 'vitest';
 import type { JSONContent } from '@tiptap/core';
 import { annotateGlossary, GLOSSARY_TERM_NODE } from '@/lib/glossary/annotate';

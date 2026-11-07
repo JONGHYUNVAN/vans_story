@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// TermTooltip: 기본(호버) 모드의 기존 동작과 tapToggle 모드의 열기·닫기(탭, 바깥 클릭, Escape)·접근성 속성
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import type { ReactNode } from 'react';

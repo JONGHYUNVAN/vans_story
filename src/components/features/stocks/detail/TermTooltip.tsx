@@ -1,3 +1,10 @@
+/**
+ * 호버·포커스(기본) 또는 탭 토글(tapToggle)로 여는 말풍선 툴팁. 주식 상세의 용어 설명이 원래 주인이고,
+ * 용어 사전(GlossaryTerm)이 tapToggle·content 를 더해 같이 쓴다(FastAPI 설계 08 문서 2.8절 "TermTooltip 재사용").
+ * tapToggle 이 따로 있는 이유: 터치 화면에는 호버가 없고, 본문 안 inline 요소는 커서가 아니라 요소 위치에 패널을 붙여야
+ * 줄바꿈에서도 어긋나지 않는다. 기본 모드의 동작은 바꾸지 않았다(주식 화면 호환).
+ * 열린 패널은 pointer-events 가 없어 본문 클릭을 가로채지 않고, 고정(pinned) 중에는 바깥 pointerdown·Escape·스크롤이 닫는다.
+ */
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -128,6 +135,7 @@ export default function TermTooltip({
     toggle(e.currentTarget);
   }
 
+  // 스크롤하면 요소 위치가 바뀌어 패널이 어긋나므로 닫는다. 탭으로 고정한 것도 푼다
   useEffect(() => {
     if (!isOpen) return;
     const hide = () => {
@@ -193,6 +201,7 @@ export default function TermTooltip({
       </span>
 
       {isOpen && (
+        // 패널이 포인터를 받지 않아 호버 모드에서 커서가 패널로 들어가도 깜빡이지 않는다. fixed 라 부모 overflow 에 잘리지 않는다
         <div
           {...panelProps}
           className="pointer-events-none fixed z-9999"

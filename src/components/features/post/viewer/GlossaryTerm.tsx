@@ -1,3 +1,10 @@
+/**
+ * 본문 안 용어 인라인 노드와 그 React 노드 뷰 (08 문서 2.8절, D-66).
+ * annotateGlossary 가 끼워 넣은 glossaryTerm 노드를 TipTap 뷰어가 이 확장으로 그린다. 에디터에는 없다: 용어 노드는 저장되는
+ * 본문의 일부가 아니라 읽을 때만 덧씌우는 것이라, 작성자가 편집하는 JSON 에 섞이면 안 된다.
+ * 툴팁은 맨 위에 이 글에서 쓰인 뜻과 영역, 아래에 같은 표제어의 다른 승인된 뜻을 보인다(뜻 하나만 보일 거면 각주로 족하다는 사용자 판단).
+ * 데이터는 useGlossaryTerm 이 준다(글 페이지는 컨텍스트, 밖에서는 표제어 BFF). 터치 화면에는 호버가 없어 탭 토글이다.
+ */
 'use client';
 
 import { mergeAttributes, Node } from '@tiptap/core';
@@ -48,6 +55,7 @@ function GlossaryTooltipBody({ item }: GlossaryTooltipBodyProps) {
   );
 }
 
+/** 노드 하나의 뷰. 밑줄 친 표면형이 트리거고, 뜻을 아직 못 받았으면 툴팁에 로딩·실패 문구를 보인다 */
 function GlossaryTermView({ node }: ReactNodeViewProps) {
   const { senseKey, headwordKey } = node.attrs as { senseKey: string; headwordKey: string };
   const { t } = useTranslation('Post');
@@ -59,6 +67,7 @@ function GlossaryTermView({ node }: ReactNodeViewProps) {
     <span>{t(status === 'error' ? 'post.glossary.loadFailed' : 'post.glossary.loading')}</span>
   );
 
+  // 280px 은 정의 두 문장과 다른 뜻 한두 줄이 들어가는 폭이고, 가장 좁은 폰(320px)에서도 양쪽 여백이 남는다
   return (
     <NodeViewWrapper as="span">
       <TermTooltip tapToggle width={280} content={content}>
@@ -83,8 +92,10 @@ export const GlossaryTerm = Node.create({
 
   content: 'text*',
 
+  // 노드를 선택 단위로 만들지 않아 본문 드래그·복사가 일반 텍스트처럼 동작한다
   selectable: false,
 
+  // 뜻 키와 표제어 키를 둘 다 둔다: 글 페이지는 뜻 키로 컨텍스트를 찾고, 밖에서는 표제어 키로 BFF 를 부른다
   addAttributes() {
     return {
       senseKey: {
@@ -100,6 +111,7 @@ export const GlossaryTerm = Node.create({
     };
   },
 
+  // HTML 로 직렬화된 본문을 다시 읽을 때를 위한 것이다. JSON 경로에서는 attrs 가 그대로 온다
   parseHTML() {
     return [{ tag: 'span[data-sense-key]' }];
   },

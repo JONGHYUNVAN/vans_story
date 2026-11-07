@@ -1,3 +1,4 @@
+// post.json ko/en 의 키 집합 일치와 용어·제작 기록 블록 문구의 존재
 import { describe, it, expect } from 'vitest';
 import enPost from '@/messages/en/post.json';
 import koPost from '@/messages/ko/post.json';

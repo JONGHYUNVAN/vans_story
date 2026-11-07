@@ -56,6 +56,27 @@
     "updateError": {
       "default": "게시글 업데이트 실패"
     },
-    "noChanges": "변경사항이 없습니다"
+    "noChanges": "변경사항이 없습니다",
+    "glossary": {
+      "summary": "용어 {count}개",
+      "otherSenses": "다른 영역에서는",
+      "otherSenseCount": "다른 영역의 뜻 {count}개",
+      "loading": "불러오는 중…",
+      "loadFailed": "뜻을 불러오지 못했습니다"
+    },
+    "provenance": {
+      "summary": "제작 기록",
+      "writer": "작성 모델",
+      "versions": "버전",
+      "publishedVersion": "발행본 v{version}",
+      "tokens": "토큰",
+      "level": "수준",
+      "stage": "단계",
+      "model": "모델",
+      "prompt": "프롬프트",
+      "attempts": "시도",
+      "failed": "실패 {count}",
+      "outcome": "결과"
+    }
   }
 }

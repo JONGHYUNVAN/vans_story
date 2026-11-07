@@ -218,6 +218,59 @@
   - **400**: 메시지 내용 누락
   - **500**: 서버 오류
 
+## 용어 사전 API
+
+FastAPI(`SEARCH_API_URL`)의 공개 읽기 API를 그대로 전달한다. 인증 없음, 캐시 300초. 응답은 `{ "success": true, "data": ... }` 로 감싼다.
+
+### 1. 글의 용어
+
+- **URL**: `/api/glossary/posts/{id}`
+- **Method**: `GET`
+- **Description**: 글 하나의 승인된 용어와, 같은 표제어의 다른 영역 뜻
+- **Response**:
+  - **200**: `PostGlossaryPublic` (`items` 가 비면 승인된 항목이 아직 없음)
+  - **400**: `id` 가 ObjectId 형식이 아님
+  - **404**: 추출 기록이 없는 글 (사람이 쓴 글)
+  - **500**: 서버 오류
+
+### 2. 표제어 하나
+
+- **URL**: `/api/glossary/headwords/{key}`
+- **Method**: `GET`
+- **Description**: 표제어와 승인된 뜻 전부. 글 페이지 밖의 용어 툴팁이 쓴다
+- **Response**:
+  - **200**: `HeadwordPublic`
+  - **400**: 키 형식 오류
+  - **404**: 없는 표제어
+  - **500**: 서버 오류
+
+### 3. 전역 사전
+
+- **URL**: `/api/glossary/terms`
+- **Method**: `GET`
+- **Description**: 승인된 표제어 목록
+- **Query Parameters** (선택사항, 이 셋만 전달):
+  - `q`: 표기·별칭 부분 일치 (최대 100자)
+  - `page`: 페이지 번호 (1 이상)
+  - `size`: 페이지당 항목 수 (1~200)
+- **Response**:
+  - **200**: `{ "items": HeadwordPublic[], "total": number }`
+  - **400**: 파라미터 범위 오류
+  - **500**: 서버 오류
+
+## 제작 기록 API
+
+### 1. 글의 제작 기록
+
+- **URL**: `/api/agents/posts/{id}/provenance`
+- **Method**: `GET`
+- **Description**: 에이전트가 쓴 글의 단계별 모델·프롬프트·토큰 기록 (공개, 캐시 300초)
+- **Response**:
+  - **200**: `ProvenancePublic`
+  - **400**: `id` 가 ObjectId 형식이 아님
+  - **404**: 기록이 없는 글 (사람이 쓴 글)
+  - **500**: 서버 오류
+
 ## 환경 변수
 
 API가 제대로 작동하려면 다음 환경 변수들이 설정되어야 합니다:

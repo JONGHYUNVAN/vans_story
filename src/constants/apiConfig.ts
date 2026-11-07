@@ -34,6 +34,10 @@ export const API_CONFIG = {
     POPULAR_SEARCH: 300,
     /** 코드 그래프 캐시 시간 (1분). 백엔드가 10분 캐시하고 재분석 저장 때 비운다 */
     CODE_GRAPH: 60,
+    /** 용어 사전 캐시 시간 (5분). 승인은 CLI 로 드물게 바뀐다 */
+    GLOSSARY: 300,
+    /** 제작 기록 캐시 시간 (5분). 발행 뒤에는 바뀌지 않는다 */
+    PROVENANCE: 300,
   },
 
   /**

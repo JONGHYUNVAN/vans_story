@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getPostTheme } from '@/constants/postThemes';
 import { getPostWithViewCount } from '@/lib/posts/clientActions';
+import { isObjectId } from '@/lib/posts/objectId';
 import { SidebarWrapper } from '@/app/post/view/_components/SidebarWrapper';
 import { ViewCountHandler } from '@/app/post/view/_components/ViewCountHandler';
 import PostLayout from '@/components/features/post/view/PostLayout';
@@ -13,16 +14,12 @@ interface PageProps {
   params: Promise<{ mainCategory: string; id: string }>;
 }
 
-function isValidObjectId(id: string): boolean {
-  return /^[0-9a-fA-F]{24}$/.test(id);
-}
-
 /** generateMetadata와 페이지가 같은 요청에서 한 번만 조회하도록 묶는다(조회수 이중 증가 방지). */
 const getPost = cache((id: string) => getPostWithViewCount(id));
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { mainCategory, id } = await params;
-  if (!getPostTheme(mainCategory) || !isValidObjectId(id)) return {};
+  if (!getPostTheme(mainCategory) || !isObjectId(id)) return {};
 
   try {
     const post = await getPost(id);
@@ -48,7 +45,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function PostDetailPage({ params }: PageProps) {
   const { mainCategory, id } = await params;
   const theme = getPostTheme(mainCategory);
-  if (!theme || !isValidObjectId(id)) notFound();
+  if (!theme || !isObjectId(id)) notFound();
 
   let post: Post;
   try {
@@ -61,7 +58,7 @@ export default async function PostDetailPage({ params }: PageProps) {
     <SidebarWrapper>
       <PostLayout themeKey={theme.key} title={post.title}>
         <ViewCountHandler postId={id} />
-        <PostDetail themeKey={theme.key} post={post} />
+        <PostDetail themeKey={theme.key} post={post} postId={id} />
       </PostLayout>
     </SidebarWrapper>
   );

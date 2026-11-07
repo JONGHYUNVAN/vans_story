@@ -56,6 +56,27 @@
     "updateError": {
       "default": "Failed to update post"
     },
-    "noChanges": "No changes to save"
+    "noChanges": "No changes to save",
+    "glossary": {
+      "summary": "{count} terms",
+      "otherSenses": "In other domains",
+      "otherSenseCount": "{count} other senses",
+      "loading": "Loading…",
+      "loadFailed": "Could not load the definition"
+    },
+    "provenance": {
+      "summary": "Production record",
+      "writer": "Writer model",
+      "versions": "Versions",
+      "publishedVersion": "published v{version}",
+      "tokens": "Tokens",
+      "level": "Level",
+      "stage": "Stage",
+      "model": "Model",
+      "prompt": "Prompt",
+      "attempts": "Attempts",
+      "failed": "{count} failed",
+      "outcome": "Outcome"
+    }
   }
 }

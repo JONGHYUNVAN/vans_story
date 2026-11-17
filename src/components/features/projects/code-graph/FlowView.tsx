@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import MermaidDiagram from '@/components/ui/MermaidDiagram';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import type { CodeGraphFlow, FlowHop } from '@/types/codeGraph';
 import { useCodeGraphData } from './useCodeGraphData';
 

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import type { TechCategoryKey, TechStackItem, Tone } from '@/app/about-van/_types/portfolio';
 
 // 카드 배경·테두리·hover 색은 JSON의 tone 토큰으로만 고르고, 실제 클래스는 여기서 결정한다.

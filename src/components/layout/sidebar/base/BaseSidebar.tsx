@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MdKeyboardArrowRight } from 'react-icons/md';
 import type { IconType } from 'react-icons';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import { useFrameworkCategories } from '@/hooks/useFrameworkCategories';
 
 interface BaseSidebarProps {

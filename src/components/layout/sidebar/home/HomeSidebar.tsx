@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { MdKeyboardArrowRight } from 'react-icons/md';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import { POST_THEMES, POST_THEME_GROUPS } from '@/constants/postThemes';
 
 export default function HomeSidebar() {

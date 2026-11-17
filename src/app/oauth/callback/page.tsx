@@ -7,7 +7,7 @@ import { oauthSuccess, oauthFailure, oauthFinish } from '@/store/auth/slice';
 import { closeLoginModal } from '@/store/modal/slice';
 import { showWelcomeAlert } from '@/lib/alerts';
 import { oauthUtils } from '@/lib/auth/oauth';
-import { authService } from '@/components/features/auth/authService';
+import { authService } from '@/lib/auth/authService';
 
 /**
  * OAuth 콜백 처리 컴포넌트 (내부)

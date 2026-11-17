@@ -15,9 +15,9 @@ import {
   oauthFailure,
   oauthFinish,
 } from '@/store/auth/slice';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import { showWelcomeAlert } from '@/lib/alerts';
-import { authService } from './authService';
+import { authService } from '@/lib/auth/authService';
 
 // localStorage에 저장된 이메일 읽기 (useSyncExternalStore용, 서버에서는 빈 문자열)
 const subscribeNoop = () => () => {};

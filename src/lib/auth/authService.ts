@@ -3,6 +3,7 @@ import { decodeToken } from '@/lib/auth/decodeToken';
 import { ApiFetch } from '@/lib/api/apiFetch';
 import { API_URLS } from '@/constants/apiUrl';
 import { oauthUtils } from '@/lib/auth/oauth';
+import { endSession } from '@/lib/auth/session';
 import type { OAuthProvider } from '@/types/auth';
 
 /**
@@ -66,47 +67,11 @@ export const authService = {
   },
 
   /**
-   * 로그아웃
-   * 토큰 없는 basicPost로 보낸다. postWithAuth(authFetch)를 쓰면 서버가 401을 돌려줄 때
-   * refresh → logout → authFetch → … 무한 재귀가 생긴다. 서버 결과와 무관하게 로컬 토큰은 항상 지운다.
+   * 로그아웃. 요청과 로컬 토큰 삭제는 `lib/auth/session.ts`의 `endSession`이 한다.
    * @throws {Error} 서버 로그아웃이 실패하면 (토큰을 지운 뒤) 던진다
    */
   async logout() {
-    const token = tokenStorage.getToken();
-    try {
-      const res = await ApiFetch.basicPost(
-        '/api/auth/logout',
-        {},
-        {
-          credentials: 'include',
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        },
-      );
-      if (!res.ok) throw new Error(`Logout failed: ${res.status}`);
-    } finally {
-      tokenStorage.removeToken();
-    }
-  },
-
-  /**
-   * 토큰 갱신
-   * @returns {Promise<Object>} 갱신된 토큰 데이터
-   * @throws {Error} 토큰 갱신 실패 시 에러 발생
-   */
-  async refresh() {
-    const res = await ApiFetch.basicPost(
-      '/api/auth/refresh',
-      {},
-      {
-        credentials: 'include',
-      },
-    );
-
-    if (!res.ok) throw new Error('Token refresh failed');
-
-    const newToken = res.headers.get('authorization')?.split(' ')[1];
-    tokenStorage.setToken(newToken ?? '');
-    return newToken ?? '';
+    await endSession();
   },
 
   /**

@@ -1,5 +1,5 @@
 import { API_URLS } from '@/constants/apiUrl';
-import { authService } from '@/components/features/auth/authService';
+import { refreshAccessToken, endSession } from '@/lib/auth/session';
 import { tokenStorage } from '@/lib/auth/token';
 import { API_CONFIG } from '@/constants/apiConfig';
 import { extractErrorMessage } from '@/lib/errors/errorExtractor';
@@ -77,7 +77,7 @@ export class ApiFetch {
     // 401이면 토큰 갱신 후 재시도. 애초에 토큰이 없던 요청은 갱신할 세션도 없으므로 401을 그대로 돌려준다.
     if (response.status === 401 && token) {
       try {
-        const newToken = await authService.refresh();
+        const newToken = await refreshAccessToken();
         // 갱신된 토큰으로 재시도
         return fetch(url, {
           ...options,
@@ -93,7 +93,7 @@ export class ApiFetch {
           '세션이 만료되었습니다. 다시 로그인해주세요.',
         );
         // logout은 토큰 없는 요청이라 다시 401 → refresh로 돌아오지 않는다. 서버 로그아웃 실패는 무시한다.
-        await authService.logout().catch(() => undefined);
+        await endSession().catch(() => undefined);
         throw new Error(errorMessage);
       }
     }

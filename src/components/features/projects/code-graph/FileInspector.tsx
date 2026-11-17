@@ -1,7 +1,7 @@
 'use client';
 
 import { buildGithubUrl } from '@/lib/code-graph/graph';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import type { CodeGraph } from '@/types/codeGraph';
 
 interface FileLinksProps {

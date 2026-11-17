@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { useRouter } from 'next/navigation';
-import { useTranslation } from '@/lib/i18n';
-import { authService } from '@/components/features/auth/authService';
+import { useTranslation } from '@/hooks/useTranslation';
+import { authService } from '@/lib/auth/authService';
 import { showAlert } from '@/lib/alerts';
 
 export default function SignupForm() {

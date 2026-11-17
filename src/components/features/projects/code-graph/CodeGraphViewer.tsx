@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { showAlert } from '@/lib/alerts';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import type { CodeGraphSummary } from '@/types/codeGraph';
 import CodeGraphWorkspace from './CodeGraphWorkspace';
 import FlowView from './FlowView';

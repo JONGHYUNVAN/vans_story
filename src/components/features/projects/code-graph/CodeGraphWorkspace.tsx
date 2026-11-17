@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import MermaidDiagram from '@/components/ui/MermaidDiagram';
 import { buildEgoChart, buildLayerChart, collectEgoNetwork } from '@/lib/code-graph/graph';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import type { CodeGraph } from '@/types/codeGraph';
 import DiagnosticsPanel from './DiagnosticsPanel';
 import FileInspector from './FileInspector';

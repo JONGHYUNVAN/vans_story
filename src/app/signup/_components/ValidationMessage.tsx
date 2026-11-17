@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import TypewriterComponent from 'typewriter-effect';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 
 /**
  * 유효성 검사 메시지 컴포넌트

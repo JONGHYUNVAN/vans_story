@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import type { CodeGraph } from '@/types/codeGraph';
 
 const MAX_SEARCH_RESULTS = 30;

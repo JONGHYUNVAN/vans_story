@@ -5,7 +5,7 @@
  */
 'use client';
 
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import type { ProvenanceModel, ProvenancePublic } from '@/types/provenance';
 
 interface PostProvenanceProps {

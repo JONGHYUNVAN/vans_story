@@ -181,7 +181,7 @@ e2e/                           Playwright 테스트
 
 ## 11. i18n
 
-- 화면 문자열은 `lib/i18n.ts`의 `useTranslation`과 `messages/`의 키로 쓴다. 신규 코드에 한국어·영어 문자열을 하드코딩하지 않는다.
+- 화면 문자열은 `hooks/useTranslation.ts`의 `useTranslation`과 `messages/`의 키로 쓴다. 신규 코드에 한국어·영어 문자열을 하드코딩하지 않는다.
 - 메시지 파일은 `messages/<lang>/<영역>.json`. 두 언어의 키 집합은 항상 같아야 한다.
 
 ## 12. Git

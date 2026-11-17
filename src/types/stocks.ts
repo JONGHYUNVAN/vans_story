@@ -451,3 +451,36 @@ export interface SectorHeatmapItem {
   changePercent: number | null;
   marketState?: string;
 }
+
+// ============================================================
+// 공포탐욕 (/api/stocks/fear-greed 응답)
+// ============================================================
+
+export interface FearGreedData {
+  // CNN 공포탐욕
+  score: number | null;
+  rating: string | null;
+  previousClose: number | null;
+  previous1Week: number | null;
+  previous1Month: number | null;
+  previous1Year: number | null;
+  history: { x: number; y: number }[];
+  // VIX
+  vix: number | null;
+  vixChange: number | null;
+  vixHistory: { x: number; y: number }[];
+  // CBOE SKEW (꼬리위험 지수)
+  skew: number | null;
+  skewChange: number | null;
+  skewHistory: { x: number; y: number }[];
+  // S&P500 vs 200MA
+  sp500Price: number | null;
+  sp500Ma200: number | null;
+  sp500VsMa200Pct: number | null; // (price / ma200 - 1) * 100
+  sp500History: { x: number; y: number }[];
+  // 크립토 공포탐욕
+  cryptoScore: number | null;
+  cryptoRating: string | null;
+  cryptoHistory: { x: number; y: number }[];
+  fetchedAt: string;
+}

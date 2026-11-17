@@ -5,8 +5,8 @@ import { useAppDispatch } from '@/store/hooks';
 import type { RootState } from '@/store/store';
 import { openLoginModal } from '@/store/modal/slice';
 import { logout } from '@/store/auth/slice';
-import { authService } from '@/components/features/auth/authService';
-import { useTranslation } from '@/lib/i18n';
+import { authService } from '@/lib/auth/authService';
+import { useTranslation } from '@/hooks/useTranslation';
 import { showLogoutAlert } from '@/lib/alerts';
 
 export default function AuthButtons() {

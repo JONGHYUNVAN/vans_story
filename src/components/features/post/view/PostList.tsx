@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { POST_THEMES, type PostThemeKey } from '@/constants/postThemes';
 import type { PostInfo } from '@/types/post';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import { sortPosts } from '@/components/features/post/sort/sortPosts';
 import PostCard from './PostCard';
 

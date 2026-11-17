@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from 'react';
 import { AiOutlineEye, AiOutlineLike } from 'react-icons/ai';
 import { MdSecurity } from 'react-icons/md';
 import { SiDocker } from 'react-icons/si';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import { POST_THEMES, type PostThemeKey } from '@/constants/postThemes';
 import type { PostInfo } from '@/types/post';
 

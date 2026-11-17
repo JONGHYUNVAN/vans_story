@@ -8,6 +8,7 @@ import { useSound } from '@/hooks/useSound';
 import { useBGM } from '@/hooks/useBGM';
 import GameLayout from '@/components/features/games/GameLayout';
 import ScorePanel from '@/components/features/games/ScorePanel';
+import type { GameComponentProps } from '@/types/game';
 const SnakeGame = dynamic(() => import('@/components/features/games/snake/SnakeGame'));
 const Game2048 = dynamic(() => import('@/components/features/games/puzzle2048/Game2048'));
 const MinesweeperGame = dynamic(() => import('@/components/features/games/minesweeper/MinesweeperGame'));
@@ -27,16 +28,6 @@ const TypingGame = dynamic(
   () => import('@/components/features/games/typing/TypingGame'),
   { ssr: false }
 );
-
-export interface GameComponentProps {
-  onGameEnd: (score: number, detail?: string) => void;
-  onScoreChange: (score: number) => void;
-  onAction?: () => void;
-  onMove?: () => void;
-  onCombo?: (level: number) => void;
-  onKeyClick?: () => void;
-  onLongMode?: (active: boolean) => void;
-}
 
 const GAME_COMPONENTS: Record<string, React.ComponentType<GameComponentProps>> = {
   snake: SnakeGame,

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { API_URLS } from '@/constants/apiUrl';
 import TermTooltip from '@/components/features/stocks/detail/TermTooltip';
-import type { FearGreedData } from '@/app/api/stocks/fear-greed/route';
+import type { FearGreedData } from '@/types/stocks';
 import { useStocksTheme } from './StocksThemeContext';
 
 // ── 등급 설정 ──────────────────────────────────────────────

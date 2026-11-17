@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
 
 const LanguageSelector = dynamic(() => import('./LanguageSelector'), { ssr: false });
 import { useSelector, useDispatch } from 'react-redux';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import type { RootState } from '@/store/store';
 import { checkAuth } from '@/store/auth/slice';
 import AuthButtons from './AuthButtons';

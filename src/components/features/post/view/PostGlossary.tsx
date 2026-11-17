@@ -5,7 +5,7 @@
  */
 'use client';
 
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import { formatDomains, formatTerm } from '@/lib/glossary/format';
 import type { PostGlossaryPublic } from '@/types/glossary';
 

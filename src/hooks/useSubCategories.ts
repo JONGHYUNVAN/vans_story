@@ -5,7 +5,7 @@
 
 import { useState, useMemo } from 'react';
 import type { SubCategoryOption } from '@/types/post';
-import { getSubCategoriesByMainCategory } from '@/constants/mainCategories';
+import { getSubCategoriesByMainCategory } from '@/lib/posts/subCategories';
 
 export interface UseSubCategoriesReturn {
   subCategories: SubCategoryOption[];

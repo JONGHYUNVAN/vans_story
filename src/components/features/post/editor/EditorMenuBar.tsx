@@ -20,9 +20,7 @@ import {
 import { useEffect, useState, useCallback } from 'react';
 import EmojiPicker, { EmojiStyle } from 'emoji-picker-react';
 import { FaYoutube } from 'react-icons/fa';
-import { koreanFonts } from '@/app/fonts/editor/kr';
-import { englishFonts } from '@/app/fonts/editor/en';
-import { codeFonts } from '@/app/fonts/editor/co';
+import { KOREAN_FONTS, ENGLISH_FONTS, CODE_FONTS } from '@/constants/editorFonts';
 import { AiGenerateModal } from './AiGenerateModal';
 import { useEditorContext } from './EditorContext';
 const FONT_SIZES = ['12', '14', '16', '18', '20', '24', '28', '32', '36', '40'];
@@ -40,9 +38,9 @@ const CODE_LANGUAGE = [
 ];
 
 const FONTS_BY_LANGUAGE = {
-  ko: koreanFonts,
-  en: englishFonts,
-  co: codeFonts,
+  ko: KOREAN_FONTS,
+  en: ENGLISH_FONTS,
+  co: CODE_FONTS,
 };
 
 interface PostContext {

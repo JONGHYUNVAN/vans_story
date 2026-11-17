@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import { useTypewriter } from '@/hooks/useTypewriter';
 import type { SocialLink } from '@/app/about-van/_types/portfolio';
 

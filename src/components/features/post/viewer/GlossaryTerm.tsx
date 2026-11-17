@@ -10,7 +10,7 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import type { ReactNodeViewProps } from '@tiptap/react';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/hooks/useTranslation';
 import { GLOSSARY_TERM_NODE } from '@/lib/glossary/annotate';
 import { formatDomains, formatTerm } from '@/lib/glossary/format';
 import { useGlossaryTerm } from '@/lib/glossary/useGlossaryTerm';

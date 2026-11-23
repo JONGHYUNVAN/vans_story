@@ -2,11 +2,11 @@ import { POST_THEMES, type PostThemeKey } from '@/constants/postThemes';
 import { getPostProvenance } from '@/lib/agents/postProvenance';
 import { getPostGlossary } from '@/lib/glossary/postGlossary';
 import type { Post } from '@/types/post';
-import { Viewer } from '@/components/features/post/viewer/Viewer';
-import PostGlossary from './PostGlossary';
-import PostProvenance from './PostProvenance';
+import { PostBody } from '@/components/features/post/body/PostBody';
+import TermList from './TermList';
+import WritingLog from './WritingLog';
 
-interface PostDetailProps {
+interface PostArticleProps {
   themeKey: PostThemeKey;
   post: Post;
   /** 라우트의 글 id. 백엔드 응답은 `_id` 라 post.id 를 믿을 수 없다 */
@@ -17,7 +17,7 @@ interface PostDetailProps {
  * 포스트 상세 본문: 메타(작성자·주제·조회수·좋아요) + 본문 + 태그 + 용어·제작 기록. 밝은 테마는 메타와 태그를 숨긴다.
  * 용어·제작 기록은 에이전트가 쓴 글에만 있고(사람 글은 null), 못 읽어도 본문은 그대로 그린다.
  */
-export default async function PostDetail({ themeKey, post, postId }: PostDetailProps) {
+export default async function PostArticle({ themeKey, post, postId }: PostArticleProps) {
   const { detail } = POST_THEMES[themeKey];
   const [glossary, provenance] = await Promise.all([
     getPostGlossary(postId),
@@ -40,7 +40,7 @@ export default async function PostDetail({ themeKey, post, postId }: PostDetailP
       )}
 
       <div className={detail.proseClass}>
-        <Viewer content={post.content} glossary={glossary} />
+        <PostBody content={post.content} glossary={glossary} />
       </div>
 
       {detail.showMeta && post.tags?.length > 0 && (
@@ -53,8 +53,8 @@ export default async function PostDetail({ themeKey, post, postId }: PostDetailP
         </div>
       )}
 
-      <PostGlossary data={glossary} />
-      <PostProvenance data={provenance} />
+      <TermList data={glossary} />
+      <WritingLog data={provenance} />
     </div>
   );
 }

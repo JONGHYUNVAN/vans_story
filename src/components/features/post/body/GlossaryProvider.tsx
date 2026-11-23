@@ -1,7 +1,7 @@
 /**
- * Viewer 가 글 단위 용어 응답을 GlossaryContext 에 올리는 공급자 (08 문서 D-66).
+ * PostBody 가 글 단위 용어 응답을 GlossaryContext 에 올리는 공급자 (08 문서 D-66).
  * TipTap 의 React 노드 뷰는 포털로 그려지지만 React 트리상 EditorContent 의 자식이라 이 컨텍스트를 받는다.
- * 항목이 없으면 Viewer 가 주석도 공급자도 두지 않아 예전 뷰어와 같다.
+ * 항목이 없으면 PostBody 가 주석도 공급자도 두지 않아 예전 뷰어와 같다.
  */
 'use client';
 

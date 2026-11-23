@@ -26,14 +26,11 @@ describe('POST_THEMES', () => {
     expect(grouped).toEqual([...POST_THEME_KEYS].sort());
   });
 
-  it.each(POST_THEME_KEYS)('%s: path·이미지·영상 파일이 맞는다', (key) => {
+  it.each(POST_THEME_KEYS)('%s: path·이미지 파일이 맞는다', (key) => {
     const theme = POST_THEMES[key];
     expect(theme.key).toBe(key);
     expect(theme.path).toBe(`/post/view/${key}`);
     expect(existsSync(join(PUBLIC_DIR, theme.fallbackImage))).toBe(true);
-    if (theme.layout.video) {
-      expect(existsSync(join(PUBLIC_DIR, theme.layout.video.src))).toBe(true);
-    }
   });
 
   it.each(POST_THEME_KEYS)('%s: 표 머리글 배경은 테마가 정한다', (key) => {
@@ -41,9 +38,9 @@ describe('POST_THEMES', () => {
   });
 
   // 둘 다 !important라 생성된 CSS 순서로 승패가 갈린다. 그래서 테마 배경이 묻혀 흰 글자에 밝은 배경이 됐다.
-  it('Viewer는 표 머리글 색을 정하지 않는다', () => {
+  it('PostBody는 표 머리글 색을 정하지 않는다', () => {
     const viewer = readFileSync(
-      join(process.cwd(), 'src/components/features/post/viewer/Viewer.tsx'),
+      join(process.cwd(), 'src/components/features/post/body/PostBody.tsx'),
       'utf8',
     );
     expect(viewer).not.toMatch(/\[&_th\]:!?(bg|text)-/);

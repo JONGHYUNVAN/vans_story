@@ -1,5 +1,5 @@
 /**
- * 글 끝 "제작 기록" 블록 (08 문서 3.6절, D-67, Q-29: 접힘). PostDetail 이 서버에서 받은 ProvenancePublic 을 넘긴다.
+ * 글 끝 "제작 기록" 블록 (08 문서 3.6절, D-67, Q-29: 접힘). PostArticle 이 서버에서 받은 ProvenancePublic 을 넘긴다.
  * 어느 단계에서 어느 벤더의 어느 모델이 무엇을 했는지 독자에게 보이는 것이 목적이라, 단계 이름·결과 문장·수치는 백엔드 것을 그대로 쓴다.
  * 실패 시도도 표에 들어가므로 시도 수와 실패 수를 함께 적는다. 기록이 없는 글(null)은 블록 자체가 없다.
  */
@@ -8,7 +8,7 @@
 import { useTranslation } from '@/hooks/useTranslation';
 import type { ProvenanceModel, ProvenancePublic } from '@/types/provenance';
 
-interface PostProvenanceProps {
+interface WritingLogProps {
   /** 제작 기록 응답. 사람이 쓴 글·아직 기록이 없는 글·조회 실패는 null */
   data: ProvenancePublic | null;
 }
@@ -26,7 +26,7 @@ const tokenFormat = new Intl.NumberFormat('en-US');
  * 본문 아래 접힌 제작 기록: 작성 모델·버전·토큰 한 줄과 단계별 표. 사람이 쓴 글(null)은 아무것도 그리지 않는다.
  * 단계 이름(label)과 결과(outcome)는 백엔드가 만든 한국어 문장이라 그대로 보인다.
  */
-export default function PostProvenance({ data }: PostProvenanceProps) {
+export default function WritingLog({ data }: WritingLogProps) {
   const { t } = useTranslation('Post');
   if (!data) return null;
 

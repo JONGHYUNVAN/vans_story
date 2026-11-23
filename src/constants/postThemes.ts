@@ -2,7 +2,7 @@
  * 카테고리(mainCategory)별 포스트 화면 테마.
  *
  * 예전에는 카테고리마다 Layout·List·PostCard·Sidebar·page 5종(총 64개 파일)을 복사해 두고
- * 아이콘·색상·배경 영상만 바꿨다. 이제 화면 컴포넌트는 한 벌(`components/features/post/view/*`)이고
+ * 아이콘·색상·배경 영상만 바꿨다. 이제 화면 컴포넌트는 한 벌(`components/features/post/{list,layout,detail,body}/*`)이고
  * 카테고리별 차이는 전부 이 객체 하나에 담는다. 새 카테고리는 여기 한 항목 + public/ 이미지로 끝난다.
  *
  * 키 집합은 `constants/mainCategories.ts`의 CATEGORY_GROUPS 값 집합과 같아야 한다(테스트로 검증).
@@ -39,22 +39,7 @@ export type PostThemeKey = (typeof POST_THEME_KEYS)[number];
 export interface PostLayoutTheme {
   /** 가장 바깥 배경 클래스 */
   baseClass: string;
-  /** 반복 패턴(배경 이미지 CSS 값 그대로) */
-  pattern?: { image: string; size: string; position?: string; opacityClass?: string };
-  /** 천천히 회전하는 radial gradient 두 장의 색 (hex) */
-  spinGradient?: string;
-  /** 펄스 글로우 색 (hex) */
-  glow?: string;
-  /** 배경 영상. overlayClass는 영상 위(또는 overlayAfterVideo=false면 아래)에 깔리는 어둡게 처리 */
-  video?: {
-    src: string;
-    opacityClass: string;
-    overlayClass: string;
-    overlayAfterVideo?: boolean;
-    underlayClass?: string;
-    hideInPreview?: boolean;
-  };
-  /** 영상 없이 어둡게만 */
+  /** 콘텐츠 열을 어둡게 덮는 층 */
   overlayOnly?: string;
   borderClass: string;
   headerBorderClass: string;
@@ -204,15 +189,8 @@ const LIGHT_SIDEBAR: Omit<PostSidebarTheme, 'name' | 'iconColor'> = {
   iconVariant: 'boxed',
 };
 
-const DIAMOND_PATTERN = {
-  image: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 5 L55 30 L30 55 L5 30 Z' stroke='%23777777' fill='none' stroke-width='1.5'/%3E%3Ccircle cx='30' cy='30' r='3' fill='%23777777'/%3E%3Ccircle cx='15' cy='15' r='2' fill='%23777777'/%3E%3Ccircle cx='45' cy='15' r='2' fill='%23777777'/%3E%3Ccircle cx='15' cy='45' r='2' fill='%23777777'/%3E%3Ccircle cx='45' cy='45' r='2' fill='%23777777'/%3E%3Cpath d='M15 15 L30 30 M45 15 L30 30 M15 45 L30 30 M45 45 L30 30' stroke='%23777777' stroke-width='0.5'/%3E%3C/svg%3E")`,
-  size: '80px 80px',
-  opacityClass: 'opacity-[0.05]',
-};
-
 const LIGHT_LAYOUT = (icon: string): PostLayoutTheme => ({
   baseClass: 'bg-white',
-  pattern: DIAMOND_PATTERN,
   borderClass: 'border-black',
   headerBorderClass: 'border-black',
   iconClass: `h-8 w-8 ${icon}`,
@@ -236,17 +214,6 @@ export const POST_THEMES: Record<PostThemeKey, PostTheme> = {
     emptyTextClass: 'text-white',
     layout: {
       baseClass: 'bg-black',
-      pattern: {
-        image:
-          'radial-gradient(#80808015 1px, transparent 1px), radial-gradient(#80808015 1px, transparent 1px)',
-        size: '20px 20px',
-        position: '0 0, 10px 10px',
-      },
-      video: {
-        src: '/nextjs_background.webm',
-        opacityClass: 'opacity-30',
-        overlayClass: 'bg-black/80',
-      },
       borderClass: 'border-[#333333]',
       headerBorderClass: 'border-[#333333]',
       iconClass: 'h-8 w-8',
@@ -277,18 +244,6 @@ export const POST_THEMES: Record<PostThemeKey, PostTheme> = {
     emptyTextClass: 'text-white',
     layout: {
       baseClass: 'bg-gradient-to-br from-[#3d0415] via-[#2a0110] to-[#1a000a]',
-      pattern: {
-        image: `url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 256 255' xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='xMidYMid'%3E%3Cpath d='M160.227 182.262h-33.981l84.183-84.183-15.655-15.657-84.182 84.183v-33.98l99.84-99.84 15.656 15.657-65.86 65.86 65.86 65.86-15.656 15.657-50.215-50.216v36.659Z' fill='%23E0234E'/%3E%3C/svg%3E")`,
-        size: '60px 60px',
-        opacityClass: 'opacity-[0.04]',
-      },
-      spinGradient: '#E0234E',
-      glow: '#E0234E',
-      video: {
-        src: '/nestjs_background.webm',
-        opacityClass: 'opacity-30',
-        overlayClass: 'bg-black/80',
-      },
       borderClass: 'border-[#333333]',
       headerBorderClass: 'border-[#333333]',
       iconClass: 'h-8 w-8 text-[#E0234E]',
@@ -326,19 +281,6 @@ export const POST_THEMES: Record<PostThemeKey, PostTheme> = {
     emptyTextClass: 'text-white',
     layout: {
       baseClass: 'bg-[#0c1511]',
-      pattern: {
-        image: `url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M91.8 28.6C86.9 16.8 77.5 7.4 65.7 2.5 59.9 0.2 53.7-0.5 47.6 0.3 41.5 1.1 35.7 3.4 30.6 7 25.5 10.6 21.3 15.4 18.2 21 15.1 26.6 13.3 32.8 12.9 39.2 12.5 45.6 13.6 52 16.1 57.9 18.6 63.8 22.3 69.1 27 73.4 31.7 77.7 37.2 81 43.2 83.1 49.2 85.2 55.6 86 62 85.6 68.4 85.2 74.6 83.4 80.2 80.3 85.8 77.2 90.6 73 94.2 67.9 97.8 62.8 100.1 57 100.9 50.9 101.7 44.8 101 38.6 98.7 32.8 93.8 21 84.4 11.6 72.6 6.7L91.8 28.6Z' fill='%236DB33F'/%3E%3C/svg%3E")`,
-        size: '60px 60px',
-        opacityClass: 'opacity-[0.03]',
-      },
-      spinGradient: '#6DB33F',
-      video: {
-        src: '/spring_background.webm',
-        opacityClass: 'opacity-30',
-        overlayClass: 'bg-black/70',
-        overlayAfterVideo: true,
-        underlayClass: 'bg-[#0c1511]',
-      },
       borderClass: 'border-slate-700/30',
       headerBorderClass: 'border-slate-700/40',
       iconClass: 'h-8 w-8 text-[#6DB33F]',
@@ -399,16 +341,6 @@ export const POST_THEMES: Record<PostThemeKey, PostTheme> = {
     emptyTextClass: 'text-white',
     layout: {
       baseClass: 'bg-gradient-to-b from-[#1A2024] to-[#212A2E]',
-      pattern: {
-        image: `url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%2300A1CB' stroke-width='1.5'%3E%3Ccircle cx='15' cy='15' r='6' /%3E%3Ccircle cx='65' cy='15' r='6' /%3E%3Ccircle cx='15' cy='65' r='6' /%3E%3Ccircle cx='65' cy='65' r='6' /%3E%3Cpath d='M22 15 L58 15' stroke-dasharray='3,3' /%3E%3Cpath d='M15 22 L15 58' stroke-dasharray='3,3' /%3E%3Cpath d='M22 65 L58 65' stroke-dasharray='3,3' /%3E%3Cpath d='M65 22 L65 58' stroke-dasharray='3,3' /%3E%3Crect x='35' y='35' width='10' height='10' stroke='%2300A1CB' fill='%2300A1CB' fill-opacity='0.2' /%3E%3C/g%3E%3C/svg%3E")`,
-        size: '80px 80px',
-        opacityClass: 'opacity-[0.15]',
-      },
-      video: {
-        src: '/mariadb_background.webm',
-        opacityClass: 'opacity-30',
-        overlayClass: 'bg-black/80',
-      },
       borderClass: 'border-slate-700/30',
       headerBorderClass: 'border-slate-700/40',
       iconClass: 'h-8 w-8 text-[#003545]',
@@ -462,17 +394,6 @@ export const POST_THEMES: Record<PostThemeKey, PostTheme> = {
     emptyTextClass: 'text-white',
     layout: {
       baseClass: 'bg-gradient-to-b from-[#ba8448] to-[#8b5e2f]',
-      pattern: {
-        image: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M15.9.087l.854 1.604c.192.296.4.558.645.802.715.715 1.394 1.464 2.004 2.266 1.447 1.9 2.423 4.01 3.12 6.292.418 1.394.645 2.824.662 4.27.07 4.323-1.412 8.035-4.4 11.12-.488.488-1.01.94-1.57 1.342-.296 0-.436-.227-.558-.436-.227-.383-.366-.802-.436-1.222-.174-.978-.314-1.974-.314-2.968 0-.314.07-.628.027-.94-.09-.706-.44-1.318-.98-1.82-.82-.766-1.9-.98-2.934-.57-.52.2-1.02.436-1.494.7-.315.174-.54.383-.834.366-.37-.006-.62-.296-.796-.575-.81-1.322-1.02-2.7-1.004-4.142.012-.94.314-1.796.664-2.645.836-2.022 2.08-3.784 3.743-5.18C12.46 6.782 13.67 6.15 15.065 6.15c.313 0 .627.727.94.122z' fill='%23f0d8a8'/%3E%3C/svg%3E")`,
-        size: '60px 60px',
-        opacityClass: 'opacity-[0.15]',
-      },
-      video: {
-        src: '/mongodb_background.webm',
-        opacityClass: 'opacity-75',
-        overlayClass: 'bg-black/70',
-        hideInPreview: true,
-      },
       borderClass: 'border-[#A67C52]/30',
       headerBorderClass: 'border-[#A67C52]/30',
       iconClass: 'h-8 w-8 text-[#C19A6B]',
@@ -529,18 +450,6 @@ export const POST_THEMES: Record<PostThemeKey, PostTheme> = {
     emptyTextClass: 'text-white',
     layout: {
       baseClass: 'bg-[#0d1117]',
-      pattern: {
-        image: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M15,30h25v25h-25z M45,30h25v25h-25z M75,30h25v25h-25z M15,60h25v25h-25z M45,60h25v25h-25z M75,60h25v25h-25z' fill='%232496ED'/%3E%3C/svg%3E")`,
-        size: '120px 120px',
-        opacityClass: 'opacity-[0.03]',
-      },
-      spinGradient: '#2496ED',
-      video: {
-        src: '/docker_background.webm',
-        opacityClass: 'opacity-60',
-        overlayClass: '',
-        underlayClass: 'bg-[#0d1117]',
-      },
       borderClass: 'border-slate-700/30',
       headerBorderClass: 'border-slate-700/40',
       iconClass: 'h-8 w-8 text-[#2496ED]',
@@ -586,11 +495,6 @@ export const POST_THEMES: Record<PostThemeKey, PostTheme> = {
     emptyTextClass: 'text-white',
     layout: {
       baseClass: 'bg-black',
-      pattern: {
-        image: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='100' viewBox='0 0 300 100'%3E%3Ctext x='10' y='30' font-family='monospace' font-size='12' fill='%23FF3333'%3Eeyj0eXAiOiJKV1QiLCJhbG%3C/text%3E%3Ctext x='10' y='50' font-family='monospace' font-size='12' fill='%23FF3333'%3EnVzZXJuYW1lIjoiSm9obiIsImF%3C/text%3E%3Ctext x='10' y='70' font-family='monospace' font-size='12' fill='%23FF3333'%3ENuRXkwMHFPOUZPcmNsZk40RiI%3C/text%3E%3Cline x1='0' y1='35' x2='300' y2='35' stroke='%23FF3333' stroke-width='0.5' stroke-dasharray='2,2' /%3E%3Cline x1='0' y1='65' x2='300' y2='65' stroke='%23FF3333' stroke-width='0.5' stroke-dasharray='2,2' /%3E%3Ctext x='260' y='25' font-family='monospace' font-size='8' fill='%231E4D2B'%3Eheader%3C/text%3E%3Ctext x='260' y='55' font-family='monospace' font-size='8' fill='%231E4D2B'%3Epayload%3C/text%3E%3Ctext x='260' y='85' font-family='monospace' font-size='8' fill='%231E4D2B'%3Esignature%3C/text%3E%3C/svg%3E")`,
-        size: '300px 100px',
-        opacityClass: 'opacity-[0.07]',
-      },
       overlayOnly: 'bg-black/80',
       borderClass: 'border-[#FF3333]/20',
       headerBorderClass: 'border-[#FF3333]/20',

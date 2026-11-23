@@ -1,5 +1,5 @@
 /**
- * 코드 블록 하이라이트용 lowlight 인스턴스. 에디터(EditorExtensions)와 뷰어(Viewer)가 같은 것을 쓴다.
+ * 코드 블록 하이라이트용 lowlight 인스턴스. 에디터(EditorExtensions)와 뷰어(PostBody)가 같은 것을 쓴다.
  * 예전에는 두 곳에서 같은 언어 21개를 각각 등록해 번들에 두 번 들어갔다.
  */
 import { common, createLowlight } from 'lowlight';

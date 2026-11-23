@@ -2,8 +2,8 @@ import { notFound } from 'next/navigation';
 import { getPostTheme } from '@/constants/postThemes';
 import { getPostList } from '@/lib/posts/clientActions';
 import { SidebarWrapper } from '@/app/post/view/_components/SidebarWrapper';
-import PostLayout from '@/components/features/post/view/PostLayout';
-import PostList from '@/components/features/post/view/PostList';
+import PostLayout from '@/components/features/post/layout/PostLayout';
+import PostList from '@/components/features/post/list/PostList';
 
 interface PageProps {
   params: Promise<{ mainCategory: string; category: string }>;

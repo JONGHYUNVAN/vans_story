@@ -5,9 +5,9 @@
 
 import type { PostInfo, PostPreviewProps } from '@/types/post';
 import { getPostTheme } from '@/constants/postThemes';
-import { Viewer } from '@/components/features/post/viewer/Viewer';
-import PostCard from '@/components/features/post/view/PostCard';
-import PostLayout from '@/components/features/post/view/PostLayout';
+import { PostBody } from '@/components/features/post/body/PostBody';
+import PostCard from '@/components/features/post/list/PostCard';
+import PostLayout from '@/components/features/post/layout/PostLayout';
 
 // memo 제거: 실시간 미리보기에서는 즉시 반영이 더 중요
 export function PostPreview({
@@ -71,7 +71,7 @@ export function PostPreview({
             메인 카테고리: {post.mainCategory} | 하위 카테고리: {post.subCategory} | 주제:{' '}
             {post.topic}
           </div>
-          {isViewerMounted && <Viewer content={post.content} />}
+          {isViewerMounted && <PostBody content={post.content} />}
         </div>
       </div>
     );
@@ -83,7 +83,7 @@ export function PostPreview({
       {showLayout && (
         <PostLayout themeKey={theme.key} title={post.title} isPreview>
           <div className={theme.detail.proseClass}>
-            {isViewerMounted && <Viewer content={post.content} />}
+            {isViewerMounted && <PostBody content={post.content} />}
           </div>
         </PostLayout>
       )}

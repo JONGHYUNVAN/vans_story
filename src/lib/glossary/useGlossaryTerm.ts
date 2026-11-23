@@ -1,6 +1,6 @@
 /**
  * glossaryTerm 노드 뷰가 툴팁에 보일 뜻을 얻는 훅 (08 문서 D-66 절충안).
- * 글 페이지: Viewer 가 채운 GlossaryContext 에서 뜻 키로 바로 읽는다. 요청이 없다.
+ * 글 페이지: PostBody 가 채운 GlossaryContext 에서 뜻 키로 바로 읽는다. 요청이 없다.
  * 글 페이지 밖(컨텍스트 없음): 표제어 BFF(/api/glossary/headwords/{key})를 모듈 캐시로 한 번만 부르고 뜻 하나를 고른다.
  * 실패해도 본문은 그대로이고 툴팁에만 "불러오지 못했습니다" 가 보인다. 승인된 뜻만 오는 것은 백엔드 응답이 보장한다.
  */
@@ -51,7 +51,7 @@ function loadHeadword(headwordKey: string): Promise<GlossaryHeadword> {
 }
 
 /**
- * glossaryTerm 노드의 툴팁 내용. 글 페이지에서는 Viewer 가 채운 GlossaryContext 에서 바로 읽으므로
+ * glossaryTerm 노드의 툴팁 내용. 글 페이지에서는 PostBody 가 채운 GlossaryContext 에서 바로 읽으므로
  * 호버 때는 물론 마운트 때도 요청이 없다. 컨텍스트가 없을 때(글 페이지 밖)만 표제어 BFF 를 한 번 부른다.
  */
 export function useGlossaryTerm(senseKey: string, headwordKey: string): GlossaryTermState {

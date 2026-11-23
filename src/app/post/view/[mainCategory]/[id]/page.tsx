@@ -6,8 +6,8 @@ import { getPostWithViewCount } from '@/lib/posts/clientActions';
 import { isObjectId } from '@/lib/posts/objectId';
 import { SidebarWrapper } from '@/app/post/view/_components/SidebarWrapper';
 import { ViewCountHandler } from '@/app/post/view/_components/ViewCountHandler';
-import PostLayout from '@/components/features/post/view/PostLayout';
-import PostDetail from '@/components/features/post/view/PostDetail';
+import PostLayout from '@/components/features/post/layout/PostLayout';
+import PostArticle from '@/components/features/post/detail/PostArticle';
 import type { Post } from '@/types/post';
 
 interface PageProps {
@@ -58,7 +58,7 @@ export default async function PostDetailPage({ params }: PageProps) {
     <SidebarWrapper>
       <PostLayout themeKey={theme.key} title={post.title}>
         <ViewCountHandler postId={id} />
-        <PostDetail themeKey={theme.key} post={post} postId={id} />
+        <PostArticle themeKey={theme.key} post={post} postId={id} />
       </PostLayout>
     </SidebarWrapper>
   );

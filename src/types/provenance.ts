@@ -1,6 +1,6 @@
 /**
  * 제작 기록 공개 API 응답 타입. 원본은 vans_devblog_fastapi `app/schemas/provenance.py` 와 1:1 이라 거기가 바뀌면 같이 고친다.
- * PostDetail 이 getPostProvenance 로 받아 PostProvenance 블록이 그린다. 호출 오류 문자열은 백엔드가 공개하지 않아 여기도 없다.
+ * PostArticle 이 getPostProvenance 로 받아 WritingLog 블록이 그린다. 호출 오류 문자열은 백엔드가 공개하지 않아 여기도 없다.
  * label·outcome 은 백엔드가 만든 한국어 문장이라 프런트가 번역하지 않는다.
  */
 

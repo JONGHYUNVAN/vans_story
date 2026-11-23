@@ -1,6 +1,6 @@
 /**
  * 게시글 본문 읽기 전용 TipTap 뷰어. 에디터와 확장을 공유하되 용어 노드(glossaryTerm)만 더한다 (08 문서 2.8절).
- * PostDetail(서버 컴포넌트)이 본문 JSON 과 글 단위 용어 응답을 넘기면, 렌더 직전에 annotateGlossary 로 표면형 첫 등장을 감싸고
+ * PostArticle(서버 컴포넌트)이 본문 JSON 과 글 단위 용어 응답을 넘기면, 렌더 직전에 annotateGlossary 로 표면형 첫 등장을 감싸고
  * GlossaryProvider 로 항목을 노드 뷰에 공급한다. 용어 때문에 글이 안 보이는 일은 없어야 하므로 주석이 실패하면 원문을 그대로 그린다.
  * 저장된 본문은 바꾸지 않는다: 감싸기는 뷰어 메모리의 복사본에서만 일어난다.
  */
@@ -18,7 +18,7 @@ import { GlossaryTerm } from './GlossaryTerm';
 /** 뷰어 전용 확장. glossaryTerm 은 읽기 화면에서 끼워 넣는 노드라 에디터 목록에는 넣지 않는다 */
 const VIEWER_EXTENSIONS = [...EditorExtensions, GlossaryTerm];
 
-interface ViewerProps {
+interface PostBodyProps {
   content: string | object;
   /** 글의 승인된 용어. 없거나 비면 본문을 그대로 그린다 */
   glossary?: PostGlossaryPublic | null;
@@ -46,7 +46,7 @@ function annotateSafely(content: string | object, items: PostGlossaryItem[] | un
 }
 
 /** 본문을 그린다. glossary 가 있으면 용어 밑줄·툴팁까지, 없거나 비면 예전과 같은 순수 뷰어다. */
-export function Viewer({ content, glossary }: ViewerProps) {
+export function PostBody({ content, glossary }: PostBodyProps) {
   const parsedContent = useMemo(() => parseContent(content), [content]);
   const items = glossary?.items;
   const viewerContent = useMemo(() => annotateSafely(parsedContent, items), [parsedContent, items]);

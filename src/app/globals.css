@@ -124,7 +124,7 @@
   content: none;
 }
 
-/* 게시글 본문(Viewer) 간격. 전역 .ProseMirror p가 prose보다 우선하므로 여기서 정한다 */
+/* 게시글 본문(PostBody) 간격. 전역 .ProseMirror p가 prose보다 우선하므로 여기서 정한다 */
 .post-body .ProseMirror > :first-child {
   margin-top: 0;
 }

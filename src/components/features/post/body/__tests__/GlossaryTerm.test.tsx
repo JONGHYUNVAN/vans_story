@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { Editor } from '@tiptap/core';
 import { EditorExtensions } from '@/components/features/post/editor/EditorExtensions';
-import { GlossaryTerm } from '@/components/features/post/viewer/GlossaryTerm';
+import { GlossaryTerm } from '@/components/features/post/body/GlossaryTerm';
 import { annotateGlossary } from '@/lib/glossary/annotate';
 
 const DOC = {

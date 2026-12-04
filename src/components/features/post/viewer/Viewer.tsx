@@ -9,16 +9,16 @@
 import { useMemo } from 'react';
 import type { JSONContent } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { EditorExtensions } from '@/components/features/post/editor/EditorExtensions';
+import { PostExtensions } from '@/components/features/post/PostExtensions';
 import { annotateGlossary } from '@/lib/glossary/annotate';
 import type { PostGlossaryItem, PostGlossaryPublic } from '@/types/glossary';
 import GlossaryProvider from './GlossaryProvider';
 import { GlossaryTerm } from './GlossaryTerm';
 
 /** 뷰어 전용 확장. glossaryTerm 은 읽기 화면에서 끼워 넣는 노드라 에디터 목록에는 넣지 않는다 */
-const VIEWER_EXTENSIONS = [...EditorExtensions, GlossaryTerm];
+const VIEWER_EXTENSIONS = [...PostExtensions, GlossaryTerm];
 
-interface PostBodyProps {
+interface ViewerProps {
   content: string | object;
   /** 글의 승인된 용어. 없거나 비면 본문을 그대로 그린다 */
   glossary?: PostGlossaryPublic | null;
@@ -46,7 +46,7 @@ function annotateSafely(content: string | object, items: PostGlossaryItem[] | un
 }
 
 /** 본문을 그린다. glossary 가 있으면 용어 밑줄·툴팁까지, 없거나 비면 예전과 같은 순수 뷰어다. */
-export function PostBody({ content, glossary }: PostBodyProps) {
+export function Viewer({ content, glossary }: ViewerProps) {
   const parsedContent = useMemo(() => parseContent(content), [content]);
   const items = glossary?.items;
   const viewerContent = useMemo(() => annotateSafely(parsedContent, items), [parsedContent, items]);

@@ -1,10 +1,10 @@
 'use client';
 import { useEditor, EditorContent } from '@tiptap/react';
 import { useEffect } from 'react';
+import { PostExtensions } from '@/components/features/post/PostExtensions';
 import { EditorMenuBar } from './EditorMenuBar';
 import { EditorBubbleMenu } from './EditorBubbleMenu';
 import { EditorProvider } from './EditorContext';
-import { EditorExtensions } from './EditorExtensions';
 
 interface PostContext {
   title?: string;
@@ -42,7 +42,7 @@ export function Editor({
   postContext,
 }: EditorProps) {
   const editor = useEditor({
-    extensions: EditorExtensions,
+    extensions: PostExtensions,
     content: initialContent,
     immediatelyRender: false,
     editable: !readonly,

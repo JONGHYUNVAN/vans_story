@@ -2,7 +2,7 @@ import { POST_THEMES, type PostThemeKey } from '@/constants/postThemes';
 import { getPostProvenance } from '@/lib/agents/postProvenance';
 import { getPostGlossary } from '@/lib/glossary/postGlossary';
 import type { Post } from '@/types/post';
-import { PostBody } from '@/components/features/post/body/PostBody';
+import { Viewer } from '@/components/features/post/viewer/Viewer';
 import TermList from './TermList';
 import WritingLog from './WritingLog';
 
@@ -40,7 +40,7 @@ export default async function PostArticle({ themeKey, post, postId }: PostArticl
       )}
 
       <div className={detail.proseClass}>
-        <PostBody content={post.content} glossary={glossary} />
+        <Viewer content={post.content} glossary={glossary} />
       </div>
 
       {detail.showMeta && post.tags?.length > 0 && (

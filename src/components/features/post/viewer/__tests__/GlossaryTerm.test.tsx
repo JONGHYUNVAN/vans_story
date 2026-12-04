@@ -2,8 +2,8 @@
 // GlossaryTerm 확장: annotateGlossary 결과가 TipTap 스키마를 통과하고 data-sense-key span 으로 렌더되는지
 import { describe, it, expect } from 'vitest';
 import { Editor } from '@tiptap/core';
-import { EditorExtensions } from '@/components/features/post/editor/EditorExtensions';
-import { GlossaryTerm } from '@/components/features/post/body/GlossaryTerm';
+import { PostExtensions } from '@/components/features/post/PostExtensions';
+import { GlossaryTerm } from '@/components/features/post/viewer/GlossaryTerm';
 import { annotateGlossary } from '@/lib/glossary/annotate';
 
 const DOC = {
@@ -22,7 +22,7 @@ describe('GlossaryTerm 노드', () => {
       { sense_key: 's00001', headword_key: 'stateless', surface: '스테이트리스는' },
     ]);
     const editor = new Editor({
-      extensions: [...EditorExtensions, GlossaryTerm],
+      extensions: [...PostExtensions, GlossaryTerm],
       content,
       editable: false,
     });
@@ -39,7 +39,7 @@ describe('GlossaryTerm 노드', () => {
     editor.destroy();
   });
 
-  it('에디터 확장 목록에는 glossaryTerm 이 없다', () => {
-    expect(EditorExtensions.some((extension) => extension.name === 'glossaryTerm')).toBe(false);
+  it('에디터도 쓰는 공용 확장 목록에는 glossaryTerm 이 없다', () => {
+    expect(PostExtensions.some((extension) => extension.name === 'glossaryTerm')).toBe(false);
   });
 });

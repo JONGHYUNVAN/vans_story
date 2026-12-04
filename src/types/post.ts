@@ -137,7 +137,7 @@ export interface PostFormInputsProps {
  */
 export interface PostPreviewProps {
   post: Partial<BasePost>;
-  isViewerMounted?: boolean;
+  isClient?: boolean;
   showCard?: boolean;
   showLayout?: boolean;
 }

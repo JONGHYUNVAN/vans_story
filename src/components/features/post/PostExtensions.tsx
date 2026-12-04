@@ -13,8 +13,8 @@ import { lowlight } from '@/lib/lowlight';
 import { Table, TableRow, TableCell, TableHeader } from '@tiptap/extension-table';
 import Youtube from '@tiptap/extension-youtube';
 
-import { ResizableDraggableImage } from './ResizableDraggableImage';
-import { AiDiffBlock } from './AiDiffBlockExtension';
+import { ResizableDraggableImage } from '@/components/features/post/editor/ResizableDraggableImage';
+import { AiDiffBlock } from '@/components/features/post/editor/AiDiffBlockExtension';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -57,7 +57,7 @@ const CustomImage = Image.extend({
   },
 });
 
-export const EditorExtensions = [
+export const PostExtensions = [
   // 기본적인 편집 기능들을 포함하는 확장 모음
   StarterKit.configure({
     codeBlock: false,

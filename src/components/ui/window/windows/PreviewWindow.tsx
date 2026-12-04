@@ -25,7 +25,7 @@ export function PreviewWindowContent({
   showCard = true,
   showLayout = true,
 }: PreviewWindowContentProps) {
-  const isViewerMounted = useSyncExternalStore(noopSubscribe, getClientSnapshot, getServerSnapshot);
+  const isClient = useSyncExternalStore(noopSubscribe, getClientSnapshot, getServerSnapshot);
 
   // useMemo 제거: 실시간 반영이 더 중요
   // post가 변경될 때마다 즉시 업데이트
@@ -47,12 +47,7 @@ export function PreviewWindowContent({
           </div>
         </div>
 
-        <PostPreview
-          post={post}
-          isViewerMounted={isViewerMounted}
-          showCard={showCard}
-          showLayout={showLayout}
-        />
+        <PostPreview post={post} isClient={isClient} showCard={showCard} showLayout={showLayout} />
       </div>
     </div>
   );

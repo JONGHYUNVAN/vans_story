@@ -38,9 +38,9 @@ describe('POST_THEMES', () => {
   });
 
   // 둘 다 !important라 생성된 CSS 순서로 승패가 갈린다. 그래서 테마 배경이 묻혀 흰 글자에 밝은 배경이 됐다.
-  it('PostBody는 표 머리글 색을 정하지 않는다', () => {
+  it('Viewer는 표 머리글 색을 정하지 않는다', () => {
     const viewer = readFileSync(
-      join(process.cwd(), 'src/components/features/post/body/PostBody.tsx'),
+      join(process.cwd(), 'src/components/features/post/viewer/Viewer.tsx'),
       'utf8',
     );
     expect(viewer).not.toMatch(/\[&_th\]:!?(bg|text)-/);

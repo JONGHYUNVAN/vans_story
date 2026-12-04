@@ -2,7 +2,7 @@
  * 카테고리(mainCategory)별 포스트 화면 테마.
  *
  * 예전에는 카테고리마다 Layout·List·PostCard·Sidebar·page 5종(총 64개 파일)을 복사해 두고
- * 아이콘·색상·배경 영상만 바꿨다. 이제 화면 컴포넌트는 한 벌(`components/features/post/{list,layout,detail,body}/*`)이고
+ * 아이콘·색상·배경 영상만 바꿨다. 이제 화면 컴포넌트는 한 벌(`components/features/post/{list,layout,detail,viewer}/*`)이고
  * 카테고리별 차이는 전부 이 객체 하나에 담는다. 새 카테고리는 여기 한 항목 + public/ 이미지로 끝난다.
  *
  * 키 집합은 `constants/mainCategories.ts`의 CATEGORY_GROUPS 값 집합과 같아야 한다(테스트로 검증).
